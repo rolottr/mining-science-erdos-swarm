@@ -48,7 +48,7 @@ class SanitizeScan(unittest.TestCase):
             self.assertIn(label, out)
 
     def test_allowed(self):
-        rc, out = self.scan("85008132+rolottr" + "@users.noreply.github.com and user" + "@host and <your email>\n"
+        rc, out = self.scan("85008132+rolottr" + "@users.noreply.github.com and noreply" + "@github.com and user" + "@host and <your email>\n"
                             "uses: actions/checkout" + "@v4 and gitleaks/gitleaks-action" + "@v2\n")
         self.assertEqual(rc, 0, out)
 
