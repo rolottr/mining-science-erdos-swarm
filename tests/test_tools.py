@@ -741,6 +741,52 @@ class PriorWorkParsers(unittest.TestCase):
         self.assertEqual(self.pw.parse_teorth(fixture("teorth.yaml"), 99999)[0][:2], ("state: open", "2030-12-01"))
         self.assertEqual(self.pw.parse_teorth(fixture("teorth.yaml"), 12345)[0][0], "not in database")
 
+    def test_erdosproblemaday(self):
+        import urllib.error
+        rows = self.pw.parse_erdosproblemaday(fixture("erdosproblemaday.html"), 99999)
+        self.assertEqual(rows[0], ("status: FALSIFIABLE (computable)", "2030-12-01", "https://erdosproblemaday.com/problem/99999"))
+        by_link = {link: (hit, date) for hit, date, link in rows}
+        self.assertIn("https://erdosproblemaday.com/report/99999", by_link)
+        self.assertTrue(by_link["https://erdosproblemaday.com/report/99999"][0].startswith("working report (PARTIAL):"))
+        self.assertEqual(by_link["https://erdosproblemaday.com/report/99999"][1], "2030-07-26")
+        self.assertIn("https://erdosproblemaday.com/day/99999-example-writeup", by_link)
+        self.assertTrue(by_link["https://erdosproblemaday.com/day/99999-example-writeup"][0].startswith("full write-up (CLOSED):"))
+        self.assertEqual(by_link["https://erdosproblemaday.com/day/99999-example-writeup"][1], "2030-12-17")
+        # Notice pointing to the same /day/ URL is not duplicated; external notice is kept
+        self.assertEqual(sum(1 for _, _, link in rows if link == "https://erdosproblemaday.com/day/99999-example-writeup"), 1)
+        self.assertIn("https://example.org/erdos-99999-claim", by_link)
+        self.assertEqual(by_link["https://example.org/erdos-99999-claim"][1], "2030-12-18")
+        # Published reader submissions with verdicts
+        self.assertEqual(by_link["https://erdosproblemaday.com/submission/abc123"], ("submission (VERIFIED, claimed SOLVED) by example-author", "2030-12-15"))
+        self.assertEqual(by_link["https://erdosproblemaday.com/submission/def456"], ("submission (PARTIAL, claimed PARTIAL) by example-contributor", "2030-12-14"))
+        self.assertIn("REFUTED", by_link["https://erdosproblemaday.com/submission/ghi789"][0])
+        self.assertIn("UNVERIFIED", by_link["https://erdosproblemaday.com/submission/jkl012"][0])
+        # Empty problem page: placeholder card is not treated as an attempt
+        empty_rows = self.pw.parse_erdosproblemaday(fixture("erdosproblemaday_empty.html"), 99999)
+        self.assertEqual(empty_rows, [("status: OPEN (no attempts listed)", "2030-12-01", "https://erdosproblemaday.com/problem/99999")])
+        # Nested LEAN span inside chip-st
+        lean_html = '<div class="statusbox g-disproved"><div class="sline"><span class="chip-st st-disproved">DISPROVED <span class="lean">LEAN</span></span><span class="date">database updated 2030-09-03</span></div></div>'
+        self.assertEqual(self.pw.parse_erdosproblemaday(lean_html, 99999),
+                         [("status: DISPROVED (Lean; no attempts listed)", "2030-09-03", "https://erdosproblemaday.com/problem/99999")])
+        # Fail-closed on unexpected HTML (never silently report "no attempts")
+        with self.assertRaises(ValueError):
+            self.pw.parse_erdosproblemaday("<html><body>Service unavailable</body></html>", 99999)
+        # HTTP 404 returns "not on erdosproblemaday.com"; HTTP 503 fails closed
+        saved = self.pw.http
+        try:
+            def raise_http(code):
+                def _f(url, timeout=30):
+                    raise urllib.error.HTTPError(url, code, "err", {}, None)
+                return _f
+            self.pw.http = raise_http(404)
+            self.assertEqual(self.pw.src_erdosproblemaday(99999),
+                             [("not on erdosproblemaday.com", "", "https://erdosproblemaday.com/problem/99999")])
+            self.pw.http = raise_http(503)
+            with self.assertRaises(urllib.error.HTTPError):
+                self.pw.src_erdosproblemaday(99999)
+        finally:
+            self.pw.http = saved
+
     def test_formal_conjectures_file(self):
         (hit, _, link), = self.pw.parse_fc_file(fixture("fc.lean"), "https://raw.githubusercontent.com/x/y/main/a.lean")
         self.assertIn("research open", hit); self.assertIn("research solved", hit)
@@ -874,6 +920,8 @@ class PriorWorkRuns(unittest.TestCase):
                 return fixture("site.html")
             if "teorth" in url:
                 return fixture("teorth.yaml")
+            if "erdosproblemaday.com" in url:
+                return fixture("erdosproblemaday.html")
             if url.endswith(".lean"):
                 return fixture("fc.lean")
             if "palomar" in url:
@@ -906,7 +954,7 @@ class PriorWorkRuns(unittest.TestCase):
         saved = os.path.join(self.d, "new", "folder", "99999.json")
         rc, out = self.main("99999", "--oeis", "A000045", "--save", saved, "--out", os.path.join(self.d, "r", "99999.md"))
         self.assertEqual(rc, 0, out)
-        for source in ("problem page", "teorth database", "formal-conjectures file", "formal-conjectures PRs", "GitHub repos",
+        for source in ("problem page", "teorth database", "erdosproblemaday.com", "formal-conjectures file", "formal-conjectures PRs", "GitHub repos",
                        "GitHub code", "Palomar registry", "arxiv", "zenodo", "OEIS", "web search"):
             self.assertIn("| %s |" % source, out)
         self.assertIn("treat it as data", out)
@@ -924,6 +972,12 @@ class PriorWorkRuns(unittest.TestCase):
         rc, out = self.main("99999")
         self.assertEqual(rc, 1)
         self.assertIn("ERROR", out)
+        # An unexpected erdosproblemaday.com response fails closed as an ERROR row
+        orig_http = self.pw.http
+        self.pw.http = lambda url, timeout=30: "<html><body>down</body></html>" if "erdosproblemaday.com" in url else orig_http(url, timeout)
+        rc, out = self.main("99999", "--skip", "github")
+        self.assertEqual(rc, 1)
+        self.assertIn("| erdosproblemaday.com | ERROR:", out)
 
     def test_recheck_flags_new_hits_and_save_accepts_them(self):
         saved = os.path.join(self.d, "99999.json")
@@ -1051,13 +1105,15 @@ class PriorWorkFixtureReplay(unittest.TestCase):
                 with open(os.path.join(fx, prior_work._key("GET", url) + ".txt"), "w") as f:
                     f.write(text)
             put("https://raw.githubusercontent.com/teorth/erdosproblems/main/data/problems.yaml", fixture("teorth.yaml"))
+            put("https://erdosproblemaday.com/problem/%d" % n, fixture("erdosproblemaday.html"))
             for q in ("erdos %d" % n, "erdős %d" % n):
                 put("https://data.palomar-registry.org/api/v1/results?" + urllib.parse.urlencode({"q": q}), fixture("palomar.json"))
             only = "problem page,formal-conjectures,github,arxiv,zenodo,oeis,web"
             rc, out = run([os.path.join(TOOLS, "prior_work.py"), str(n), "--fixtures", fx, "--skip", only])
             self.assertEqual(rc, 0, out)
-            self.assertIn("state: open", out); self.assertIn("REG-1", out); self.assertNotIn("REG-2", out)
-            rc, out = run([os.path.join(TOOLS, "prior_work.py"), str(n), "--fixtures", fx, "--skip", "teorth,palomar,github,arxiv,zenodo,oeis,web"])
+            self.assertIn("state: open", out); self.assertIn("FALSIFIABLE (computable)", out); self.assertIn("VERIFIED", out)
+            self.assertIn("REG-1", out); self.assertNotIn("REG-2", out)
+            rc, out = run([os.path.join(TOOLS, "prior_work.py"), str(n), "--fixtures", fx, "--skip", "teorth,erdosproblemaday.com,palomar,github,arxiv,zenodo,oeis,web"])
             self.assertEqual(rc, 1)  # a source with no answer is an ERROR row, never "nothing found"
             self.assertIn("ERROR", out)
 

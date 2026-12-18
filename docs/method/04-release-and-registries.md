@@ -72,6 +72,23 @@ google-deepmind/formal-conjectures is where open statements live in Lean. Two ki
 
 A human opens each upstream pull request after reading it. Batch: one pull request per problem, not one per lemma.
 
+## Optional public review and tracker submissions (erdosproblemaday.com)
+
+`erdosproblemaday.com/submit` offers an optional, fast-turnaround public review and tracking venue alongside
+registries and upstream pull requests:
+
+- **Scope:** it accepts full solutions, verified partial results (cases, bounds, exact values with certificates),
+  expositions of known results, and honest unresolved attempts. Submissions can be published on the problem's
+  page with consent or returned as email-only feedback.
+- **What its check is — and is not:** the site runs an independent AI-assisted audit and rebuild (recomputing
+  numeric claims, checking citations and novelty, attempting to break the argument, and rebuilding/replaying
+  Lean proofs where provided), returning a verdict such as `VERIFIED`, `PARTIAL`, `REFUTED`, `UNVERIFIED` or
+  `EXPOSITION`. It is explicitly an enthusiast/AI tracker rather than human peer review: treat it as a
+  complement to — never a replacement for — Lean kernel checks (`tools/lean_gate.py`), registries such as
+  Palomar, upstream `formal-conjectures` pull requests, or formal mathematical peer review.
+- **Human submission only:** as with every third-party venue, an agent may prepare the draft write-up and links,
+  but a human reads it and submits it.
+
 ## erdosproblems.com and other community sites
 
 Read each site's current rules before posting anything, and again before every post: rules change. At the time

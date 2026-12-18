@@ -25,6 +25,10 @@ Read a site's current rules before posting anything, every time; they change. At
   send it; read it there rather than relying on a summary. Do not use the site to advertise AI-generated proofs.
 - **formal-conjectures** and the **community database** (teorth/erdosproblems) have their own contribution guides,
   including policies on AI-generated content; follow them.
+- **erdosproblemaday.com** permits polite read access in its `robots.txt` and accepts optional human-reviewed
+  submissions via `/submit` (full solutions, verified partial results, expositions, and unresolved attempts). It
+  runs an independent AI-assisted audit rather than human peer review; follow its submission form rules and never
+  let an agent submit automatically.
 
 ## Claims
 

@@ -14,7 +14,9 @@ problem, most of it reading.
 1. Run `python3 tools/prior_work.py N --save research/prior_work/N.json --out research/prior_work/N.md` (the
    script waits between requests; do not run several copies in parallel against the same site), and record a
    verdict as `skills/prior-work-search` says: open, partial, claimed or settled.
-2. Read the upstream statement and the problem page.
+2. Read the upstream statement, the problem page, and `erdosproblemaday.com` (its board's status and
+   computable/falsifiable filters, the problem's attempt log and `/guide`) to check for prior barriers or
+   recently claimed partial results.
 3. Score it with the rubric in `docs/method/01-pipeline-and-targets.md` (six criteria, 0 to 2 each, one reason
    each). Name the problem shape from the tractability table.
 4. If the verdict is settled or claimed, or outside work overtakes the obvious route, score it 0 on duplication
