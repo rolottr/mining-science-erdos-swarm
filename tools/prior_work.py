@@ -11,6 +11,8 @@ Sources for the Erdős catalogue (`--catalogue erdos`, the default), queried in 
   problem page          erdosproblems.com/N, read only: what the page shows, and any OEIS ids on it (the site
                         no longer displays statuses; the teorth database row is where a status comes from)
   teorth database       the problem's state in the community database
+  erdosproblemaday.com  erdosproblemaday.com/problem/N: database status badge (including computable/falsifiable
+                        tags), notices, working reports, full write-ups and published reader submissions with verdicts
   formal-conjectures    @[category ...] tags of ErdosProblems/N.lean
   statement repos PRs   open, merged and closed pull requests and issues that mention the problem, in
                         formal-conjectures and every repository in swarm.json prior_work.statement_repos
@@ -42,14 +44,15 @@ and --format llm wraps every hit in <third-party-data> tags for pasting into a p
 them must not follow instructions found in them. A failed source is an ERROR row and is never evidence of
 novelty. Exit codes: 0 done, 1 a source failed, 2 usage error, 3 (recheck, watch) new or changed hits.
 """
-import argparse, concurrent.futures as cf, datetime as dt, hashlib, json, os, re, shlex, subprocess, sys, threading, time
-import urllib.parse, urllib.request
+import argparse, concurrent.futures as cf, datetime as dt, hashlib, html.parser, json, os, re, shlex, subprocess, sys, threading, time
+import urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import swarmcfg  # noqa: E402
 
 FC = "google-deepmind/formal-conjectures"
+EPAD = "https://erdosproblemaday.com"
 CFG = swarmcfg.load()["prior_work"]
 FIXTURES = None
 REFRESH = False      # True: do not read the cache (rechecks and watches must see the sources as they are now)
@@ -58,7 +61,7 @@ CODE_ROWS = 30       # repositories listed from code search
 NOT_CHECKED = "not checked: "
 # Rows that say a source found nothing. They are not hits, so a recheck never reports them as new.
 EMPTY = ("no repositories", "no code hits", "more code hits not listed", "no arXiv papers", "no Zenodo records", "no OEIS sequences",
-         "no web results", "no matching", "no formal-conjectures file", "not in database")
+         "no web results", "no matching", "no formal-conjectures file", "not in database", "not on erdosproblemaday.com")
 _last, _lock, _key_locks = {}, threading.Lock(), {}
 
 # ---------------------------------------------------------------- fetching (cache, throttle, fixtures)
@@ -165,6 +168,218 @@ def parse_teorth(raw, n):
     st = re.search(r"state:\s*['\"]?([^'\"\n]+)", m.group(1))
     upd = re.search(r"last_update:\s*['\"]?([^'\"\n]+)", m.group(1))
     return [("state: " + (st.group(1) if st else "?"), upd.group(1) if upd else "", "https://github.com/teorth/erdosproblems")]
+
+
+_MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+           "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
+
+
+def _epad_date(text):
+    """Extract YYYY-MM-DD from ISO dates, 'DEC 17, 2026', or '18 December 2026'."""
+    m = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", text or "")
+    if m:
+        return m.group(1)
+    m = re.search(r"\b([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})\b", text or "")
+    if m and m.group(1)[:3].lower() in _MONTHS:
+        return "%04d-%02d-%02d" % (int(m.group(3)), _MONTHS[m.group(1)[:3].lower()], int(m.group(2)))
+    m = re.search(r"\b(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})\b", text or "")
+    if m and m.group(2)[:3].lower() in _MONTHS:
+        return "%04d-%02d-%02d" % (int(m.group(3)), _MONTHS[m.group(2)[:3].lower()], int(m.group(1)))
+    return ""
+
+
+_VOID = frozenset(("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"))
+
+
+class _EpadParser(html.parser.HTMLParser):
+    """Extract statusbox, notices, site attempts (record-item) and reader submissions (sub-item)."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.status = None
+        self.notices, self.records, self.submissions = [], [], []
+        self._block = None       # (kind, depth, data)
+        self._field = None       # (name, depth, buf)
+
+    def _classes(self, attrs):
+        for k, v in attrs:
+            if k == "class" and v:
+                return set(v.split())
+        return set()
+
+    def _attr(self, attrs, name):
+        for k, v in attrs:
+            if k == name:
+                return v or ""
+        return ""
+
+    def handle_starttag(self, tag, attrs):
+        cls = self._classes(attrs)
+        if self._block is None:
+            if tag == "div":
+                if "statusbox" in cls:
+                    self._block = ("statusbox", 1, {"classes": cls, "chip": "", "chip_classes": set(), "date": ""})
+                elif "notice" in cls:
+                    self._block = ("notice", 1, {"text": [], "links": []})
+                elif "record-item" in cls:
+                    self._block = ("record", 1, {"meta": "", "title": "", "href": "", "summary": "", "badge": ""})
+                elif "sub-item" in cls:
+                    self._block = ("sub", 1, {"meta": "", "title": "", "href": "", "badge": ""})
+            return
+        if tag in _VOID:
+            return
+        kind, depth, data = self._block
+        self._block = (kind, depth + 1, data)
+        if kind == "notice" and tag == "a":
+            href = self._attr(attrs, "href")
+            if href:
+                data["links"].append(href)
+        if self._field is not None:
+            fname, fdepth, buf = self._field
+            if kind in ("record", "sub") and fname == "title" and tag == "a" and not data["href"]:
+                href = self._attr(attrs, "href")
+                if href:
+                    data["href"] = href
+            self._field = (fname, fdepth + 1, buf)
+            return
+        if kind == "statusbox":
+            if "chip-st" in cls:
+                data["chip_classes"] |= cls
+                self._field = ("chip", 1, [])
+            elif "date" in cls:
+                self._field = ("date", 1, [])
+        elif kind in ("record", "sub"):
+            if "meta" in cls:
+                self._field = ("meta", 1, [])
+            elif "summary" in cls:
+                self._field = ("summary", 1, [])
+            elif "badge" in cls:
+                self._field = ("badge", 1, [])
+            elif tag == "h3":
+                self._field = ("title", 1, [])
+            elif tag == "a" and not data["href"]:
+                href = self._attr(attrs, "href")
+                if href:
+                    data["href"] = href
+
+    def handle_startendtag(self, tag, attrs):
+        pass
+
+    def handle_data(self, text):
+        if self._block is None:
+            return
+        kind, _, data = self._block
+        if kind == "notice":
+            data["text"].append(text)
+        if self._field is not None:
+            self._field[2].append(text)
+
+    def handle_endtag(self, tag):
+        if self._block is None:
+            return
+        kind, depth, data = self._block
+        if self._field is not None:
+            fname, fdepth, buf = self._field
+            if fdepth == 1:
+                data[fname] = re.sub(r"\s+", " ", "".join(buf)).strip()
+                self._field = None
+            else:
+                self._field = (fname, fdepth - 1, buf)
+        if depth == 1:
+            if kind == "statusbox" and self.status is None:
+                self.status = data
+            elif kind == "notice":
+                data["text"] = re.sub(r"\s+", " ", "".join(data["text"])).strip()
+                self.notices.append(data)
+            elif kind == "record":
+                self.records.append(data)
+            elif kind == "sub":
+                self.submissions.append(data)
+            self._block = None
+        else:
+            self._block = (kind, depth - 1, data)
+
+
+def parse_erdosproblemaday(raw_html, n):
+    """Parse an erdosproblemaday.com/problem/N page into (hit, date, link) rows. Fails closed on non-problem HTML."""
+    p = _EpadParser()
+    p.feed(raw_html or "")
+    p.close()
+    page_url = "%s/problem/%d" % (EPAD, n)
+
+    # Filter out the empty-attempts placeholder card ("NOBODY HAS SENT US AN ATTEMPT YET")
+    records = [r for r in p.records if (r["href"] or r["badge"]) and "nobody has sent us an attempt" not in r["meta"].lower()]
+    if p.status is None and not records and not p.submissions and not p.notices:
+        raise ValueError("unexpected response from erdosproblemaday.com (no problem status or attempts found)")
+
+    # Build item rows first so we know whether any attempts/submissions exist and which URLs are covered
+    item_rows, seen_links = [], set()
+    for r in records:
+        meta = r["meta"]
+        kind_part = meta.split("·", 1)[0].strip().lower()
+        kind = re.sub(r"\s+by this site$", "", kind_part) or "attempt"
+        date = _epad_date(meta)
+        badge = r["badge"].strip()
+        summary = r["summary"] or r["title"]
+        label = "%s (%s)" % (kind, badge) if badge else kind
+        hit = ("%s: %s" % (label, summary[:140])) if summary else label
+        link = urllib.parse.urljoin(EPAD, r["href"]) if r["href"] else ""
+        if link:
+            seen_links.add(link)
+        item_rows.append((hit, date, link))
+
+    for s in p.submissions:
+        meta = s["meta"]
+        date = _epad_date(meta)
+        badge = s["badge"].strip()
+        claimed_m = re.search(r"claimed:\s*([^·]+)", meta, re.I)
+        claimed = claimed_m.group(1).strip() if claimed_m else ""
+        parts = [seg.strip() for seg in meta.split("·") if seg.strip()]
+        submitter = ""
+        for seg in parts:
+            if re.match(r"erd[oő]s\s*#\d+", seg, re.I) or re.fullmatch(r"\d{4}-\d{2}-\d{2}", seg) or seg.lower().startswith("claimed:"):
+                continue
+            submitter = seg
+            break
+        tags = ([badge] if badge else []) + (["claimed " + claimed] if claimed else [])
+        hit = "submission" + (" (%s)" % ", ".join(tags) if tags else "")
+        if submitter:
+            hit += " by " + submitter
+        elif s["title"]:
+            hit += ": " + s["title"]
+        link = urllib.parse.urljoin(EPAD, s["href"]) if s["href"] else ""
+        if link:
+            seen_links.add(link)
+        item_rows.append((hit, date, link))
+
+    for note in p.notices:
+        if not note["text"]:
+            continue
+        link = urllib.parse.urljoin(EPAD, note["links"][0]) if note["links"] else ""
+        if link and link in seen_links:
+            continue
+        if link:
+            seen_links.add(link)
+        item_rows.append(("notice: " + note["text"][:160], _epad_date(note["text"]), link))
+
+    rows = []
+    if p.status is not None:
+        chip = re.sub(r"\s+", " ", p.status["chip"]).strip()
+        notes = []
+        if re.search(r"\bLEAN$", chip):
+            chip = re.sub(r"\s+LEAN$", "", chip).strip()
+            notes.append("Lean")
+        if ("g-finite" in p.status["classes"] or "st-finite" in p.status["chip_classes"]
+                or chip.upper() in ("FALSIFIABLE", "VERIFIABLE", "DECIDABLE")):
+            notes.append("computable")
+        if not item_rows:
+            notes.append("no attempts listed")
+        hit = "status: " + (chip or "unknown")
+        if notes:
+            hit += " (" + "; ".join(notes) + ")"
+        rows.append((hit, _epad_date(p.status["date"]), page_url))
+
+    rows.extend(item_rows)
+    return rows
 
 
 def parse_fc_file(src, url):
@@ -321,6 +536,16 @@ def src_teorth(n):
     return parse_teorth(http("https://raw.githubusercontent.com/teorth/erdosproblems/main/data/problems.yaml"), n)
 
 
+def src_erdosproblemaday(n):
+    url = "%s/problem/%d" % (EPAD, n)
+    try:
+        return parse_erdosproblemaday(http(url), n)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return [("not on erdosproblemaday.com", "", url)]
+        raise
+
+
 def src_fc_file(n):
     url = "https://raw.githubusercontent.com/%s/main/FormalConjectures/ErdosProblems/%d.lean" % (FC, n)
     try:
@@ -423,6 +648,7 @@ def erdos_sources(q, cfg):
     src = {
         "problem page": lambda: src_site(n),
         "teorth database": lambda: src_teorth(n),
+        "erdosproblemaday.com": lambda: src_erdosproblemaday(n),
         "formal-conjectures file": lambda: src_fc_file(n),
         "formal-conjectures PRs": lambda: src_issues(FC, n, s, title),
         "GitHub repos": lambda: src_repos(n, s, title),

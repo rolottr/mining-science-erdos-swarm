@@ -140,16 +140,19 @@ the kernel bridge to an "upstream" statement. `wt/` and `swarm.json` are git-ign
 ## Search before you prove, and search again before you publish
 
 Solutions and partial results keep appearing in places that the official problem lists reflect days or weeks
-later: GitHub repositories, draft pull requests on Lean statement collections, registry entries, Zenodo deposits,
-preprints. Work done without a fresh search is often work someone else has already done.
+later: GitHub repositories, draft pull requests on Lean statement collections, registry entries, live attempt
+trackers such as `erdosproblemaday.com`, Zenodo deposits, preprints. Work done without a fresh search is often
+work someone else has already done.
 
 ```sh
 python3 tools/prior_work.py N --title "key words of the problem" --save research/prior_work/N.json --out research/prior_work/N.md
 ```
 
-One command searches the problem page, the community database, formal-conjectures (statement file, pull requests
-and issues), GitHub repositories and code, the Palomar registry, arXiv, Zenodo, OEIS and an optional web search
-hook, and writes a dated table in which every failed source is listed as not checked. Before release,
+One command searches the problem page, the community database, `erdosproblemaday.com` (status badge,
+computable/falsifiable tags, working reports, full write-ups and published reader submissions),
+formal-conjectures (statement file, pull requests and issues), GitHub repositories and code, the Palomar
+registry, arXiv, Zenodo, OEIS and an optional web search hook, and writes a dated table in which every failed
+source is listed as not checked. Before release,
 `--recheck` asks every source again and lists everything new since the saved search, and
 `tools/release_check.py` refuses a release whose saved search is stale or incomplete (failed or skipped
 sources, or a `--since` filter) unless a person records why. `--watch` runs on a schedule over your active

@@ -45,11 +45,15 @@ link). Skeleton repository: `templates/result-repo/`.
 - [ ] Your results list (if you keep one; template `templates/research/results.json`) updated with the three
       labels, limits and trusted base; `python3 scripts/lint_docs.py --results FILE` passes.
 
-## Registries and upstream (human only)
+## Registries, trackers and upstream (human only)
 
-- [ ] Agent prepares the draft (Palomar `formalization.yaml`, formal-conjectures pull request text).
-- [ ] A human reads it and submits it. No agent submits on its own.
-- [ ] The venue's current rules were read today (see `NORMS.md`).
+- [ ] Agent prepares the draft (Palomar `formalization.yaml`, formal-conjectures pull request text, and
+      optionally a submission draft for `erdosproblemaday.com/submit`).
+- [ ] A human reads each draft and submits it. No agent submits on its own.
+- [ ] The venue's current rules were read today (see `NORMS.md`). Note that `erdosproblemaday.com/submit` is an
+      optional fast-turnaround AI-assisted audit/tracker for full solutions, verified partial results, and
+      expositions — not human peer review — and complements rather than replaces Lean kernel checks, registries,
+      or formal peer review.
 
 ## With Orca / without Orca
 

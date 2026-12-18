@@ -12,8 +12,10 @@ description: 'The single procedure for finding outside work on a catalogued open
 **Recommended tier and role:** tier 0 for the search, the recheck and the watch (`tools/prior_work.py`); tier 1 `prior-work` to read the hits and record the verdict; escalate to tier 2 when a hit may overlap the target and needs careful reading.
 
 Solutions and partial results appear first in places that official lists reflect days or weeks later: GitHub
-repositories, draft pull requests on Lean statement collections, registry entries, Zenodo deposits, preprints,
-blog posts. Search before you prove, and search again before you publish.
+repositories, draft pull requests on Lean statement collections, registry entries, `erdosproblemaday.com`
+(a live tracker of AI-assisted attempts and published reader submissions, especially useful since
+`erdosproblems.com` froze problem comments and blocks automated AI agents), Zenodo deposits, preprints,
+and blog posts. Search before you prove, and search again before you publish.
 
 ## When (three moments, all required)
 
@@ -45,7 +47,9 @@ For targets active for weeks, add them to a targets file and run `--watch` on a 
      --save research/prior_work/N.json --out research/prior_work/N.md
    ```
 
-   Sources: the problem page (read only), the community database, the formal statement file, open, merged and
+   Sources: the problem page (read only), the community database, `erdosproblemaday.com/problem/N` (database
+   status badge including computable/falsifiable tags, notices, working reports, full write-ups and published
+   reader submissions with verdicts), the formal statement file, open, merged and
    closed pull requests and issues on formal-conjectures and on every repository in `prior_work.statement_repos`,
    GitHub repository and code search (by number and by title words), the Palomar registry search API, arXiv,
    Zenodo, OEIS (sequences given with `--oeis`, and any that mention the problem; the problem page row lists OEIS
@@ -57,7 +61,8 @@ For targets active for weeks, add them to a targets file and run `--watch` on a 
    Do not judge whether it is correct.
 
 3. **Search what the script does not cover**, by hand, within the time box: the references of the main papers,
-   the problem's discussion thread if the site has one (read only), the names of people known to work on it.
+   `erdosproblemaday.com/submissions` (for recent reader submissions across problems and related numbers), the
+   problem's discussion thread if the site has one (read only), and the names of people known to work on it.
 
 4. **Record a verdict** under the script's table in `research/prior_work/N.md`:
 

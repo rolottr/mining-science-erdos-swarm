@@ -6,7 +6,7 @@ lives in `swarm.json` (copy `swarm.example.json`); nothing in the defaults point
 
 | Tool | Replaces | Typical call | Exit codes |
 |---|---|---|---|
-| `prior_work.py` | a long manual literature search that misses recent GitHub, registry and preprint work | `prior_work.py N --title "key words" --save research/prior_work/N.json`; before release `prior_work.py --recheck research/prior_work/N.json`; on a schedule `prior_work.py --watch targets.txt --report-dir reports/` | 0 done, 1 a source failed, 2 usage, 3 new or changed hits (recheck, watch) |
+| `prior_work.py` | a long manual literature search that misses recent GitHub, tracker (`erdosproblemaday.com`), registry and preprint work | `prior_work.py N --title "key words" --save research/prior_work/N.json`; before release `prior_work.py --recheck research/prior_work/N.json`; on a schedule `prior_work.py --watch targets.txt --report-dir reports/` | 0 done, 1 a source failed, 2 usage, 3 new or changed hits (recheck, watch) |
 | `seat.py` | hand-started agent processes, lost outputs, too many parallel seats, the wrong model for the job | `seat.py run --role lean-grinder --brief brief.md --workdir wt/ --detach` then one `seat.py wait NAME`; `seat.py roles`; `--review-of RUN` for the cross-family rule | agent's own; 2 refused (guard, tier cap, placeholder model, same-family review); 3 no slot; 124 timeout |
 | `usage_guard.py` | nobody watching the budget | `usage_guard.py guard --role prover` before starting work (per-provider limits and per-tier caps) | 0 ok, 1 warn, 2 stop |
 | `jobs.py` | `ssh`/`tail`/`ps` polling loops | `jobs.py submit hunt --cpus 0-5 -- python3 search.py`, then one `jobs.py wait hunt --timeout 3600` | 0 ok, 1 failed, 2 lost, 124 timeout |

@@ -36,8 +36,9 @@ flowchart LR
 
 This is the rule that saves the most seat-hours. Solutions and partial results for problems on popular lists
 appear first in places that the official lists reflect days or weeks later: GitHub repositories, draft pull
-requests on Lean statement collections, registry entries, Zenodo deposits, preprints. Several groups often work
-on the same problem in the same week. A search done once at the start is not enough.
+requests on Lean statement collections, registry entries, live attempt trackers such as `erdosproblemaday.com`,
+Zenodo deposits, preprints. Several groups often work on the same problem in the same week. A search done once
+at the start is not enough.
 
 Run the search at three moments:
 
@@ -79,6 +80,20 @@ values everything produces many partial results and no closures
 The charter is the compromise.
 
 ## Choosing a target
+
+### Screening candidates before assigning seats
+
+Before opening proving seats, screen candidates against the community database and `erdosproblemaday.com`:
+
+- **The board (`erdosproblemaday.com/board`)** mirrors the community database with status, topic, Lean-solution,
+  and computable/falsifiable filters (`FALSIFIABLE`, `VERIFIABLE`, `DECIDABLE`), making it fast to isolate
+  problems where a finite counterexample or witness could settle or bound the question.
+- **Per-problem attempt logs (`erdosproblemaday.com/problem/N` and `/submissions`)** record working reports,
+  full write-ups, barriers encountered in prior AI-assisted runs, and recently claimed partial results or
+  reader submissions (`tools/prior_work.py` queries `/problem/N` automatically).
+- **The field guide (`erdosproblemaday.com/guide`)** summarises practical tractability patterns and common
+  pitfalls observed across hundreds of AI-assisted attempts; check it alongside the rubric below when sizing a
+  candidate.
 
 ### Tractability rubric
 
@@ -122,6 +137,8 @@ will not use it. Use the venues that already exist, and read what others publish
 
 - **Draft pull requests** on google-deepmind/formal-conjectures for statements you are formalising.
 - **Registries** (Palomar) for finished formalisations; they are searchable (`tools/prior_work.py` uses the API).
+- **Live attempt trackers** (`erdosproblemaday.com`) for recent AI-assisted attempts, partial results and
+  published reader submissions (`tools/prior_work.py` queries `/problem/N`; `/submissions` lists recent entries).
 - **The community database** (teorth/erdosproblems) for status, through its own contribution process.
 - **Your own repository.** If you want others to find your active work, publish a static file in your own
   repository, for example `ACTIVE.md` with one line per target: problem, upstream declaration, scope,

@@ -19,7 +19,7 @@ Exit 0 clean, 1 findings, 2 usage error (for example --require-extra without a d
 """
 import argparse, os, re, subprocess, sys
 
-ALLOWED_EMAILS = {"85008132+rolottr@users.noreply.github.com"}
+ALLOWED_EMAILS = {"85008132+rolottr@users.noreply.github.com", "noreply@github.com"}
 ALLOWED_SNIPPETS = {"<your email>", "user@host", "you@example.org"}
 
 PATTERNS = [
