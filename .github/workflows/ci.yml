@@ -13,15 +13,15 @@ jobs:
   tests:
     name: unit tests (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    # The official Python images, so the oldest supported version runs even when the runner image no longer
+    # offers it.
+    container: python:${{ matrix.python }}
     strategy:
       fail-fast: false
       matrix:
         python: ["3.9", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
       - run: make test
       - run: make demo
 
