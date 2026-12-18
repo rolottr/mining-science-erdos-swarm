@@ -1,0 +1,6 @@
+{"hits": {"hits": [
+ {"metadata": {"title": "Certificates for Erdos 99999", "description": "<p>Data for problem 99999.</p>", "publication_date": "2030-12-04"},
+  "links": {"self_html": "https://zenodo.example.org/records/1"}},
+ {"metadata": {"title": "Unrelated dataset", "description": "<p>nothing</p>", "publication_date": "2030-12-04"},
+  "links": {"self_html": "https://zenodo.example.org/records/2"}}
+]}}

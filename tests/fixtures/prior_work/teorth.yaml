@@ -1,0 +1,10 @@
+- number: '99998'
+  status:
+    state: 'proved'
+- number: '99999'
+  status:
+    state: 'open'
+    last_update: '2030-12-01'
+- number: '100000'
+  status:
+    state: 'open'

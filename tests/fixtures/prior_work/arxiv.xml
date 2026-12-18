@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+ <entry><id>http://arxiv.org/abs/3012.00001v1</id><published>2030-12-02T00:00:00Z</published>
+  <title>On Erdős problem 99999</title><summary>We settle a weak variant.</summary></entry>
+ <entry><id>http://arxiv.org/abs/2001.00002v1</id><published>2020-01-02T00:00:00Z</published>
+  <title>Old survey</title><summary>Mentions Erdos problem 99999 in passing.</summary></entry>
+ <entry><id>http://arxiv.org/abs/3012.00003v1</id><published>2030-12-03T00:00:00Z</published>
+  <title>Example title words of the integers</title><summary>Counting example title words.</summary></entry>
+</feed>

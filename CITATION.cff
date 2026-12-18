@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this method or these tools, please cite them as below. For mathematics, cite the result repositories."
+title: "mining-science-erdos-swarm: mining science with AI. A method and tools for AI agent swarms on open mathematical problems"
+type: software
+authors:
+  - alias: rolottr
+    email: 85008132+rolottr@users.noreply.github.com
+repository-code: "https://github.com/rolottr/mining-science-erdos-swarm"
+license:
+  - MIT
+  - CC-BY-4.0
+  - Apache-2.0
+version: "0.1.0"
+keywords:
+  - Erdős problems
+  - AI agents
+  - prior-work search
+  - Lean 4
+  - formal verification
+  - multi-agent systems
+abstract: >-
+  A method, standard-library Python tools, agent skills and prompts for running AI agent swarms on open
+  mathematical problems such as the Erdős problems. It covers prior-work search before proving and again before
+  publishing, target choice, statement fidelity by kernel-checked bridges, Lean gates, blind cross-family review,
+  evidence labels, budget control, release checks and community norms, with a catalogue of failure patterns and
+  how to detect and prevent each one.

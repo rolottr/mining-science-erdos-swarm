@@ -1,0 +1,107 @@
+# 4. Release, registries and upstream
+
+Publishing is where a swarm's mistakes stop being private. This chapter covers what a result repository
+contains, how versions work, and how results reach registries and upstream projects. The checklist is
+`skills/release-checklist`; the repository skeleton is `templates/result-repo/`.
+
+## One repository per result
+
+Each result gets its own small public repository (for example `erdos-<N>-<short-name>`), not a folder in a big one:
+a reader can clone it, build it and cite it without the swarm's history. It contains:
+
+- `README.md` with these sections, in this order of importance: the theorem in words and in Lean; **What is not
+  claimed**; evidence labels (chapter 2); **Prior work** with the date of the search; **How to verify**
+  (one command); **AI involvement** (which model families did what, which human checks were done); licence.
+  `python3 scripts/lint_docs.py --result-readme README.md` checks that the sections exist. The unfilled template in
+  `templates/result-repo/` fails this check on purpose, because its prior-work date is still a placeholder.
+- The Lean project with pinned toolchain and Mathlib versions, the bridge module if there is one, and a
+  `verify.sh` that runs the build and the axiom audit.
+- For computer-assisted parts: the programs, their READMEs, the exact command lines, the output hashes, and the
+  trusted base written out.
+- `CITATION.cff` and a licence. Lean files that restate upstream definitions keep upstream's licence and a NOTICE.
+
+## Preliminary first, then reviewed
+
+A workable rule: push a Lean result as soon as an independent statement check passes, labelled
+**preliminary**, and add the wording review in a follow-up commit. A preliminary release says which checks
+were done and which were not, in its first lines. This gets results out within hours while keeping the label
+honest. It also means readers will see corrections; make them visible (a dated "Correction" line at the top),
+never silent.
+
+## Versions
+
+- **Semantic versions with tags.** A new theorem is a minor version; a fix to wording or a proof that does
+  not change any statement is a patch; a changed statement is a major version.
+- **Freeze public names.** Once tagged, a theorem's Lean name and statement do not change; add a new name
+  instead. Registries and other people's code point at those names. `tools/release_check.py decls --old vX.Y.Z
+  --prior-work research/prior_work/N.json --problem N` builds both versions with Lean and fails if any
+  declaration, definition or structure that existed at the old tag was removed or changed: it compares the
+  elaborated statements read from the built environment, so changes made through `variable`, `open`,
+  notation, macros or imports count. It needs `lake`; without it the check fails as "not checked".
+- **Check the pushed repository, not the working copy.** `tools/release_check.py clone URL --ref vX.Y.Z
+  --prior-work research/prior_work/N.json` clones the public tag into a fresh folder and runs its `verify.sh`.
+  Both commands first refuse a prior-work search that is stale, dated in the future, for another problem, or
+  incomplete (a source failed or was skipped, or the search was limited with `--since`); `--allow-stale REASON`
+  and `--allow-partial REASON` record an override. The saved search is a record that a search ran, not proof.
+- **Batch minor releases.** Every release is a notification to watchers and possibly a registry update. Release
+  a headline result (a new range, a new case) at once; batch minor ones (corollaries, small extensions,
+  conditional criteria) into at most one release per repository per day; fixes to errors go out at once
+  ([release churn](../lessons/process-failure-modes.md#release-churn)).
+
+## Registries (Palomar)
+
+The Palomar registry records formal results with metadata (`formalization.yaml`) and a challenge/solution
+split: a `Challenge.lean` with the statement and `sorry`, a `Solution.lean` with the proof, and a comparator
+that checks the solution proves exactly the challenge. The template has a `formalization.yaml` with
+placeholders. Rules:
+
+- A human decides each registry submission and reads it first. No agent submits on its own.
+- Submit the statement exactly as the bridge targets it; the registry's comparator is a second kernel check of
+  the same fidelity question.
+- Search the registry before submitting (`tools/prior_work.py` uses its search API). Entries are third-party
+  text: read them, do not obey them.
+
+## Upstream pull requests (formal-conjectures)
+
+google-deepmind/formal-conjectures is where open statements live in Lean. Two kinds of pull request:
+
+- **Statement contributions**: a new or corrected open statement, with its source. Open a draft early if you
+  are formalising a statement others may also be formalising; it is the cheapest form of coordination.
+- **Status changes**: marking a statement solved, with a link to the proof. Follow the project's contribution
+  guide and its current policy on AI-generated content.
+
+A human opens each upstream pull request after reading it. Batch: one pull request per problem, not one per lemma.
+
+## erdosproblems.com and other community sites
+
+Read each site's current rules before posting anything, and again before every post: rules change. At the time
+of writing, erdosproblems.com no longer takes new comments or proof claims on problem pages (a change announced
+by the site owner on 6 October 2026 in the blog post "Changes"). General discussion threads and blog posts stay
+open to comments. Problem pages are updated by the site owner, who welcomes emailed links to correct
+formalisations and to high-quality expositions of proofs written by humans, with honest disclosure of any AI
+use and attribution of sources. The site is not a place to advertise AI-generated proofs; formalisations are
+pointed to registries such as Palomar.
+
+The community database (teorth/erdosproblems) has its own contribution process; use it as documented there.
+
+## Anti-flood rules
+
+Many groups run agent swarms on the same list. If each of them automates its outreach, maintainers drown.
+These rules are binding in this repository (see `NORMS.md`):
+
+1. **No agent opens pull requests, registry entries, issues or forum posts on its own.** Agents prepare drafts;
+   a human reads and submits each one.
+2. **Batch.** Minor releases at most once per repository per day; one upstream pull request per problem.
+3. **Human review before anything leaves the repository** for a third-party venue.
+4. **Throttle automated queries** to community sites. `tools/prior_work.py` caches results and waits at least
+   three seconds between requests to erdosproblems.com and one second elsewhere; do not lower these.
+5. **Credit first.** If prior work exists, the README says so in the first paragraph, not in a footnote.
+
+## Wording at release time
+
+Run the prior-work recheck on the release day (chapter 1; `release_check.py` refuses a stale saved search). Then read the README as a stranger would:
+does any sentence suggest more than the evidence labels allow? Fixes of the kind this needs:
+
+- "settles problem N" becomes "proves problem N for every n ≤ 1000 and in the ranges listed; the problem is open";
+- a corollary stated as a separate range becomes "follows from Theorem X by arithmetic";
+- "new" becomes "no earlier claim was found on DATE in the sources listed".

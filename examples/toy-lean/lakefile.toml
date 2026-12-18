@@ -1,0 +1,13 @@
+name = "toy-erdos"
+version = "0.1.0"
+defaultTargets = ["ToyErdos"]
+
+# Stand-in for a pinned upstream package (in real use: formal-conjectures as a `require`).
+[[lean_lib]]
+name = "ToyUpstream"
+srcDir = "upstream"
+globs = ["ToyUpstream.+"]
+
+[[lean_lib]]
+name = "ToyErdos"
+globs = ["ToyErdos.+"]

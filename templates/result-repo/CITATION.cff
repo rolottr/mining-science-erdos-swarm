@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "<Title> (Erdős Problem #<N>)"
+type: software
+version: "<X.Y.Z>"
+date-released: "<YYYY-MM-DD>"
+license: "<SPDX id, e.g. Apache-2.0>"
+repository-code: "https://github.com/<owner>/<repo>"
+authors:
+  - alias: "<your GitHub handle>"
+    # given-names: "<given names>"   # optional, with family-names, if you choose to publish your name
+    # family-names: "<family names>"
+    # email: "<your email>"          # optional; only if you choose to publish one
+abstract: >-
+  <Two or three sentences: what is proved, how it is checked, what is not claimed.>
+keywords:
+  - Erdős problems
+  - Lean 4

@@ -1,0 +1,32 @@
+# Obstruction note
+
+**Recommended tier and role:** the seat that stops writes it, at its own tier; a tier-1 `scribe` may tidy it.
+
+You are stopping a route. Write down why, so that no other seat repeats it. An obstruction note is a result.
+
+## Write `research/<N>/obstruction_<route>.md`
+
+```markdown
+# Obstruction: <route> for <problem / sub-goal>
+
+Date, seat, model family, seat-hours spent.
+
+## The route
+<What was tried, in three sentences, with the key lemma it needed.>
+
+## Why it fails
+<The structural reason. The smallest explicit example that defeats it, with a way to check it (a script, a
+Lean `example`, a hand computation).>
+
+## What would have to be true for it to work
+<The missing statement, as precisely as possible. Is it at least as hard as the open problem? Known in the
+literature as a barrier? Cite if so.>
+
+## Evidence
+<Files, commands, outputs. Attempt-log rows added.>
+
+## What is still worth trying
+<Zero to three lines. "Nothing on this route" is a valid answer.>
+```
+
+Then add one attempt-log row with result `refuted` or `open` and `--kept no`, pointing at the note.

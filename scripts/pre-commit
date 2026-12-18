@@ -1,0 +1,12 @@
+#!/bin/sh
+# Pre-commit hook: refuse a commit that adds secrets or personal data.
+# Install with `make hooks`. Needs a personal deny-list: .sanitize-extra.txt or $SANITIZE_EXTRA.
+set -e
+root=$(git rev-parse --show-toplevel)
+python3 "$root/scripts/sanitize_scan.py" --root "$root" --require-extra
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks dir "$root" --no-banner --redact --exit-code 1 >/dev/null || { echo "gitleaks found a possible secret; run: gitleaks dir . -v"; exit 1; }
+else
+  echo "pre-commit: gitleaks not installed, only the regex scan ran"
+fi
+python3 "$root/scripts/lint_docs.py" --quiet

@@ -1,0 +1,30 @@
+name: Bug in a tool or script
+description: Something in tools/ or scripts/ does not do what its help text says.
+labels: [bug]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Tool and version
+      description: e.g. tools/lean_gate.py at commit abc1234
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The exact command and its full output. Remove any secrets, personal paths or host names first.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Python version, Lean toolchain if relevant.

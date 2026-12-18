@@ -1,0 +1,38 @@
+# Scheduled prior-work watch for a working repository. Copy to .github/workflows/prior-work-watch.yml.
+# It reruns the saved search for every target in research/targets.txt and uploads the reports as a build
+# artifact. It opens nothing, posts nothing and commits nothing: a person reads the summary and accepts new
+# hits with `prior_work.py --recheck research/prior_work/N.json --save research/prior_work/N.json`.
+# The baselines live in research/prior_work/watch/ in the repository; commit them after the first local run.
+name: prior-work watch
+
+on:
+  schedule:
+    - cron: "17 6 * * *"     # daily; keep it at most daily, community sites are run by volunteers
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: watch active targets
+        env:
+          GH_TOKEN: ${{ github.token }}   # read-only token for GitHub search through `gh api`
+        run: |
+          set +e
+          python3 tools/prior_work.py --watch research/targets.txt --report-dir research/prior_work/watch
+          rc=$?
+          set -e
+          if [ "$rc" = 3 ]; then echo "::warning::new or changed prior work; read research/prior_work/watch/summary.md"; fi
+          if [ "$rc" = 1 ]; then echo "::warning::a source failed; see the summary"; fi
+          case "$rc" in 0|1|3) exit 0 ;; *) echo "::error::prior_work.py exited $rc (usage or setup error)"; exit "$rc" ;; esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prior-work-watch
+          path: research/prior_work/watch/

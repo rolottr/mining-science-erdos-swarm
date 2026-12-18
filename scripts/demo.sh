@@ -1,0 +1,74 @@
+#!/bin/sh
+# make demo: the whole loop on a toy problem, in about a minute, with no API key and no network.
+#
+# Three scripted "provers" and one "reviewer" (examples/demo/mock_agent.py) run through the real seat
+# runner, the real Lean gate and the real attempt log. Two provers fail in common ways (a leftover sorry,
+# a vacuous statement), the third succeeds, the reviewer signs off only on the gated result.
+# With a Lean toolchain on PATH (lake, Lean 4.37.0) every gate step runs. Without one, the demo still
+# runs the source scan and the statement diff, and says which checks it skipped.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+py=${PYTHON:-python3}
+work=$(mktemp -d "${TMPDIR:-/tmp}/mining-science-demo.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+cp -R "$repo/examples/toy-lean" "$work/toy"
+rm -rf "$work/toy/.lake"
+mkdir -p "$work/runs"
+cat > "$work/swarm.json" <<EOF
+{"runs_dir": "$work/runs",
+ "providers": {
+   "mock-a": {"family": "mock-family-a", "max_concurrent": 1, "cmd": ["$py", "$repo/examples/demo/mock_agent.py", "{brief_file}", "{workdir}"], "stdin": "none", "result": "stdout", "max_runs_per_hour": 10},
+   "mock-b": {"family": "mock-family-b", "max_concurrent": 1, "cmd": ["$py", "$repo/examples/demo/mock_agent.py", "{brief_file}", "{workdir}"], "stdin": "none", "result": "stdout", "max_runs_per_hour": 10}}}
+EOF
+export SWARM_CONFIG="$work/swarm.json"
+log="$work/attempts.tsv"
+if "$py" -c 'import sys; sys.path.insert(0, sys.argv[1]); import lean_gate; sys.exit(0 if lean_gate.find_lake() else 1)' "$repo/tools"; then
+  mode="--theorem ToyErdos.toy_conjecture_holds --bridge ToyErdos.UpstreamCheck:ToyErdos.UpstreamCheck.matches_upstream --bridge-target ToyUpstream.toy_conjecture --upstream-prefix ToyUpstream"
+  full=1; echo "Lean found: full gate (build, kernel replay, out-of-band axiom audit, kernel bridge; the source scan is a pre-filter and the statement diff a reviewer aid)."
+else
+  mode="--no-build --statement-gate --upstream-prefix ToyUpstream"; full=0
+  echo "No lake found: build, kernel replay, axiom audit and kernel bridge are skipped; the source scan runs and the statement diff gates (a demo stand-in, not a gate result)."
+fi
+
+gate() {
+  "$py" "$repo/tools/lean_gate.py" --root "$work/toy" --module ToyErdos.Solution $mode \
+    --upstream "$work/toy/upstream/ToyUpstream/Problem.lean" --upstream-name toy_conjecture --ours-name ToyStatement > "$work/gate-$1.txt" 2>&1
+  rc=$?
+  sed 's/^/    /' "$work/gate-$1.txt"
+  return $rc
+}
+
+attempt() {  # name role
+  printf 'ROLE: %s\nTask: prove ToyUpstream.toy_conjecture (see prompts/proving-seat-round.md for the real brief).\n' "$2" > "$work/brief-$1.md"
+  echo; echo "== seat $1 ($2)"
+  "$py" "$repo/tools/seat.py" run --provider mock-a --brief "$work/brief-$1.md" --workdir "$work/toy" --name "$1" | sed 's/^/  /'
+  sed 's/^/  agent says: /' "$work/runs/$1/result.md"
+  echo "  gate:"
+  if gate "$1"; then kept=yes; res="gate PASS"; [ "$full" = 1 ] || res="scan passed (not a gate result)"; else kept=no; res="gate FAIL: $(grep -E '^(FAIL|AID)' "$work/gate-$1.txt" | head -2 | tr '\n' ' ')"; fi
+  "$py" "$repo/tools/attempts.py" add --file "$log" --problem toy --seat "$1" --family mock-family-a \
+    --hypothesis "$2" --ran "seat.py + lean_gate.py" --result "$res" --kept "$kept" | sed 's/^/  /'
+}
+
+attempt seat-1 prover-sorry
+attempt seat-2 prover-vacuous
+attempt seat-3 prover-good
+
+echo; echo "== blind review by another family (mock-b), reading only the gate output"
+printf 'ROLE: reviewer\nGATE_OUTPUT: %s\n' "$work/gate-seat-3.txt" > "$work/brief-review.md"
+"$py" "$repo/tools/seat.py" run --provider mock-b --brief "$work/brief-review.md" --workdir "$work/toy" --name review-1 | sed 's/^/  /'
+sed 's/^/  reviewer says: /' "$work/runs/review-1/result.md"
+
+echo; echo "== attempt log (read this before the next attempt)"
+"$py" "$repo/tools/attempts.py" show --file "$log" --problem toy | sed 's/^/  /'
+echo; echo "== seat usage recorded by the runner"
+"$py" "$repo/tools/usage_guard.py" report --hours 1 | sed 's/^/  /'
+"$py" "$repo/tools/usage_guard.py" guard | sed 's/^/  guard: /'
+echo
+if [ "$full" = 0 ]; then
+  echo "Demo finished in scan-only mode. Seat 2's vacuous statement was caught by the textual statement diff;"
+  echo "with Lean installed, the kernel bridge rejects it, which is the check that counts."
+else
+  echo "Demo finished: seat 1 failed the source scan; seat 2's theorem built with standard axioms, but the kernel"
+  echo "bridge showed it does not prove the upstream statement; seat 3 passed every check; the reviewer from"
+  echo "another family read the gate output of seat 3 and raised no objection."
+fi

@@ -1,0 +1,11 @@
+Lean upstream-bridge template, part of the mining-science-erdos-swarm repository.
+
+This folder is licensed under the Apache License, Version 2.0 (see LICENSE), unlike the rest of the
+repository (MIT for code, CC BY 4.0 for docs). The reason: files made from this template import and
+restate declarations and definitions of google-deepmind/formal-conjectures, which is licensed under
+Apache-2.0. Keep this NOTICE and the LICENSE with any file you make from the template, and add the
+attribution below.
+
+This product includes or restates material from formal-conjectures
+(https://github.com/google-deepmind/formal-conjectures), Copyright the Formal Conjectures authors,
+licensed under the Apache License, Version 2.0.

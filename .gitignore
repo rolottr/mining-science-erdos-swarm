@@ -1,0 +1,16 @@
+# Personal deny-list for scripts/sanitize_scan.py. Never commit it.
+.sanitize-extra.txt
+# Local config and run state
+swarm.json
+runs/
+wt/
+brief.md
+# research/ is where a working repository keeps its records; in this toolkit it only appears when you follow the walkthrough
+research/
+.jobs/
+.cache/
+__pycache__/
+*.pyc
+# Lean build output
+.lake/
+lake-packages/

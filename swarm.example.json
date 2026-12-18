@@ -1,0 +1,80 @@
+{
+  "_readme": "Copy to swarm.json (git-ignored) and edit. CLI flags change between versions: check each template with `<cli> --help` before use. The mock provider needs no account and is what the quickstart uses. Roles map a job to a tier, provider, model and effort (docs/method/03-seats-and-budget.md); replace every <...> model with a model you have access to. `python3 tools/seat.py roles` lists them.",
+  "runs_dir": "runs",
+  "providers": {
+    "mock": {
+      "family": "mock", "model": "", "max_concurrent": 2, "max_runs_per_hour": 30,
+      "_note": "A scripted stand-in (examples/demo/mock_agent.py): no network, no key. Use it to try the runner.",
+      "cmd": ["python3", "{repo}/examples/demo/mock_agent.py", "{brief_file}", "{workdir}"],
+      "stdin": "none", "result": "stdout"
+    },
+    "codex": {
+      "family": "openai", "model": "MODEL-NAME", "effort": "medium", "max_concurrent": 3,
+      "max_runs_per_hour": 6, "max_seat_hours_per_day": 24,
+      "cmd": ["codex", "exec", "--model", "{model}", "-c", "model_reasoning_effort={effort}", "--cd", "{workdir}", "--skip-git-repo-check", "--output-last-message", "{result_file}", "-"],
+      "stdin": "brief", "result": "file"
+    },
+    "claude": {
+      "family": "anthropic", "model": "MODEL-NAME", "effort": "medium", "max_concurrent": 3,
+      "max_runs_per_hour": 6, "max_seat_hours_per_day": 24,
+      "_note": "acceptEdits approves file edits only. A seat that runs lake or tools/ in -p mode needs those commands allowed, for example add \"--allowedTools\", \"Bash(lake *),Bash(python3 tools/*)\" before --output-format; see `claude --help`.",
+      "cmd": ["claude", "-p", "--model", "{model}", "--effort", "{effort}", "--output-format", "text", "--permission-mode", "acceptEdits"],
+      "stdin": "brief", "result": "stdout"
+    },
+    "antigravity": {
+      "family": "google", "model": "MODEL-NAME", "effort": "medium", "max_concurrent": 2,
+      "max_runs_per_hour": 6, "max_seat_hours_per_day": 24,
+      "_note": "Antigravity CLI (agy). `agy models` lists the model names. The prompt must follow --print directly. --mode takes accept-edits, auto or plan: accept-edits approves file edits only, so shell commands (lake build, python3 tools/...) wait for an approval that a --print run cannot give; auto lets the agent run its tools without asking, which a seat that builds Lean or runs the gate needs; plan is for planning, not editing. Use auto only in a disposable worktree. --sandbox adds terminal restrictions, and --dangerously-skip-permissions approves everything; check `agy --help` for what your version does.",
+      "cmd": ["agy", "--model", "{model}", "--effort", "{effort}", "--mode", "auto", "--add-dir", "{run_dir}", "--print", "Read the file {brief_file} and follow it exactly. Work in {workdir}."],
+      "stdin": "none", "result": "stdout"
+    },
+    "opencode": {
+      "family": "other", "model": "PROVIDER/MODEL", "max_concurrent": 4,
+      "_note": "opencode takes effort as part of the model name, provider/model#variant; put the variant in the role's model. Hosted models often rate-limit concurrent requests per key; set max_concurrent to what your plan allows.",
+      "cmd": ["opencode", "run", "-m", "{model}", "--auto", "-f", "{brief_file}", "--", "Follow the attached brief exactly."],
+      "stdin": "none", "result": "stdout"
+    }
+  },
+  "roles": {
+    "_note": "Tier 0 is scripts (tools/), never a model seat. Tier 1: small, fast models at low effort. Tier 2: mid models at medium effort. Tier 3: frontier models at high or max effort, used sparingly. The families below are one example spread, chosen so that reviewers differ from the prover's family; change them to what you have.",
+    "triage":            {"tier": 1, "provider": "antigravity", "model": "<small fast model>",       "effort": "low"},
+    "scribe":            {"tier": 1, "provider": "claude",      "model": "<small fast model>",       "effort": "low"},
+    "prior-work":        {"tier": 1, "provider": "opencode",    "model": "<provider/small-model#low>"},
+    "lean-grinder":      {"tier": 2, "provider": "codex",       "model": "<mid model>",              "effort": "medium"},
+    "checker":           {"tier": 2, "provider": "antigravity", "model": "<mid model>",              "effort": "medium"},
+    "statement-checker": {"tier": 2, "provider": "claude",      "model": "<mid model>",              "effort": "medium"},
+    "reviewer":          {"tier": 2, "provider": "antigravity", "model": "<mid model>",              "effort": "medium"},
+    "prover":            {"tier": 3, "provider": "codex",       "model": "<frontier model>",         "effort": "high"},
+    "headline-reviewer": {"tier": 3, "provider": "claude",      "model": "<frontier model>",         "effort": "max"},
+    "coordinator":       {"tier": 3, "provider": "claude",      "model": "<frontier model>",         "effort": "high"},
+    "try":               {"tier": 1, "provider": "mock"}
+  },
+  "_role_examples": {
+    "_note": "The same tiers written for each CLI. Copy the lines you need into roles; models are placeholders.",
+    "claude":      {"tier1": {"model": "<small Claude model>",   "effort": "low"}, "tier2": {"model": "<mid Claude model>",   "effort": "medium"}, "tier3": {"model": "<frontier Claude model>", "effort": "high or max"}},
+    "codex":       {"tier1": {"model": "<small OpenAI model>",   "effort": "low"}, "tier2": {"model": "<mid OpenAI model>",   "effort": "medium"}, "tier3": {"model": "<frontier OpenAI model>", "effort": "high"}},
+    "antigravity": {"tier1": {"model": "<small Gemini model>",   "effort": "low"}, "tier2": {"model": "<mid Gemini model>",   "effort": "medium"}, "tier3": {"model": "<frontier Gemini model>", "effort": "high or max"}},
+    "opencode":    {"tier1": {"model": "<provider/small-model#low>"},              "tier2": {"model": "<provider/mid-model#medium>"},              "tier3": {"model": "<provider/frontier-model#high>"}}
+  },
+  "usage": {
+    "window_hours": 1,
+    "warn_fraction": 0.7,
+    "max_est_usd_per_day": 200,
+    "prices_usd_per_seat_hour": {"codex": 2.0, "claude": 2.0, "antigravity": 2.0, "opencode": 0.5, "mock": 0},
+    "max_seat_hours_per_day_by_tier": {"1": 48, "2": 24, "3": 8},
+    "_note": "Illustrative numbers. Seat-hour prices are YOUR estimates (docs/method/03-seats-and-budget.md shows how to derive one); in practice they differ by tier as well as by provider. A seat whose tier is past its cap is refused. Nothing here knows what a provider charges."
+  },
+  "banned_models": [],
+  "jobs": {"host": "", "root": ".jobs"},
+  "prior_work": {
+    "cache_dir": ".cache/prior_work",
+    "cache_ttl_hours": 12,
+    "min_interval_seconds": {"www.erdosproblems.com": 3},
+    "statement_repos": [],
+    "extra_github_repos": [],
+    "web_search_cmd": null,
+    "max_age_days": 3,
+    "_note": "statement_repos: other Lean statement collections (owner/name) whose issues and pull requests are searched like formal-conjectures. web_search_cmd: a command template with {query} that prints JSON lines {\"title\", \"url\", \"date\"}, for example a script around a search API you have access to. max_age_days: how old a saved search may be before release_check.py refuses.",
+    "user_agent": "mining-science-prior-work/0.1 (+https://github.com/rolottr/mining-science-erdos-swarm)"
+  }
+}

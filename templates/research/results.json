@@ -1,0 +1,19 @@
+{
+  "about": "Template for your own results list, one row per distinct evidence level. Labels are defined in docs/method/02-verification-and-evidence.md. Novelty means 'as far as the dated search found', never a priority claim. Validate with: python3 scripts/lint_docs.py --results results.json. The example row is hypothetical; replace it.",
+  "updated": "YYYY-MM-DD",
+  "results": [
+    {
+      "problem": "<catalogue id>",
+      "title": "<one line saying exactly what is settled>",
+      "repo": "<url of the result repository>",
+      "tag": "<release tag or commit>",
+      "checked_by": "lean",
+      "settles": "upstream-kernel-checked",
+      "novelty": "original-unclaimed",
+      "limits": "<what is not settled: variants, ranges, assumptions>",
+      "reviews": "<who reviewed, which model families, human review yes or no>",
+      "prior_work_checked": "2000-01-01",
+      "prior_work_note": "<how the search was done and what it did not cover>"
+    }
+  ]
+}

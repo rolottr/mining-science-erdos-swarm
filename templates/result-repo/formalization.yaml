@@ -1,0 +1,70 @@
+# Metadata for formal-proof registries such as Palomar. Check the current schema before submitting:
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# A human reads and submits each registry entry. Agents only prepare this file.
+version: "v0.4"
+
+project:
+  name: "<Title>"
+  description: >-
+    <What is formalised, which upstream declaration it settles (pinned commit), what stays open.>
+  authors:
+    - "<your name or handle>"
+  responsible_maintainers:
+    - "<your name or handle>"
+  license: "<SPDX id>"
+
+classification:
+  arxiv: ["<math.XX>"]
+  msc2020: ["<code>"]
+
+sources:
+  - title: "Erdős Problem #<N>"
+    type: "web discussion"
+    location: "https://www.erdosproblems.com/<N>"
+    relationship: "background"
+    author_endorsement: "not-contacted"
+  - title: "Formal Conjectures: FormalConjectures/ErdosProblems/<N>.lean"
+    contributors:
+      - name: "The Formal Conjectures Authors"
+        role: "formal-statement-author"
+    type: "other"
+    location: "https://github.com/google-deepmind/formal-conjectures/blob/<commit>/FormalConjectures/ErdosProblems/<N>.lean"
+    relationship: "other"
+    license: "Apache-2.0"
+    note: "Source of the formal statement <declaration>, pinned at <commit>."
+  # Add every paper or repository whose proof or code you used, with relationship and licence.
+
+status:
+  scope: >-
+    <Exactly what is proved; what is not.>
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["<model names and versions>"]
+      tool_setup: >-
+        <How the agents were run, and which checks were mechanical (lean gate, bridge, comparator).>
+  notes: >-
+    <What people checked, if anything.>
+
+fidelity:
+  divergences: >-
+    <Differences between the upstream statement and the Lean statement, or "none: kernel-checked bridge in
+    UpstreamCheck.lean".>
+
+review:
+  status: "<self-assessed | reviewed>"
+  reviewers: ["<who>"]
+  notes: >-
+    <Blind reviews by which model families; human review or none.>
+
+alignment:
+  namespace: "<Namespace>"
+  statements:
+    - source: "<upstream declaration>"
+      lean: "<your theorem>"
+      module: "Solution"
+      status: "proved"

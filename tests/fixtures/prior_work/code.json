@@ -1,0 +1,9 @@
+{"items": [
+ {"repository": {"full_name": "example-user/notes"}, "path": "erdos/99999.md", "html_url": "https://github.com/example-user/notes/blob/main/erdos/99999.md"},
+ {"repository": {"full_name": "example-user/notes"}, "path": "erdos/99999-b.md", "html_url": "https://github.com/example-user/notes/blob/main/erdos/99999-b.md"},
+ {"repository": {"full_name": "example-user/loose-token"}, "path": "Erdos/erdos_999991.lean", "html_url": "https://github.com/example-user/loose-token/blob/main/x",
+  "text_matches": [{"fragment": "theorem erdos_999991 : True"}]},
+ {"repository": {"full_name": "example-user/fragment-only"}, "path": "src/Main.lean", "html_url": "https://github.com/example-user/fragment-only/blob/main/src/Main.lean",
+  "text_matches": [{"fragment": "-- Erdős problem 99999, the weak form"}]},
+ {"repository": {"full_name": "google-deepmind/formal-conjectures"}, "path": "FormalConjectures/ErdosProblems/99999.lean", "html_url": "https://github.com/google-deepmind/formal-conjectures/blob/main/x"}
+]}

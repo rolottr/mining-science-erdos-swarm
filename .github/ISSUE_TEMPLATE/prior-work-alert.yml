@@ -1,0 +1,28 @@
+name: Prior work missing
+description: An example, a doc or a tool output here overlooks earlier work, or a prior-work source is missing from tools/prior_work.py.
+labels: [prior-work]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Prior-work corrections are made visibly and with a date. Please describe the earlier work in its
+        own terms; this repository does not judge the correctness of anyone's work.
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The file, or the source that tools/prior_work.py does not search.
+    validations:
+      required: true
+  - type: textarea
+    id: work
+    attributes:
+      label: Earlier work or missing source
+      description: Citation or link, date, and what it claims; or the source, its search interface, and its terms of use.
+    validations:
+      required: true
+  - type: textarea
+    id: overlap
+    attributes:
+      label: Why it matters
+      description: What the docs or the tool miss without it.
