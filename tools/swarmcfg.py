@@ -9,10 +9,12 @@ import json, os, re
 DEFAULTS = {
     "runs_dir": "runs",
     "providers": {},
-    "usage": {"window_hours": 1, "warn_fraction": 0.7, "prices_usd_per_seat_hour": {}, "max_seat_hours_per_day_by_tier": {}},
+    "usage": {"window_hours": 1, "warn_fraction": 0.7, "hold_on_warning": False,
+              "prices_usd_per_seat_hour": {}, "max_seat_hours_per_day_by_tier": {}, "hook_check": []},
     "roles": {},
-    "jobs": {"host": "", "root": ".jobs"},
+    "jobs": {"host": "", "root": ".jobs", "allowed_cpus": None},
     "prior_work": {"cache_dir": ".cache/prior_work", "cache_ttl_hours": 12, "min_interval_seconds": {},
+                   "retry_pause_seconds": 5, "retry_budget_seconds": 60,
                    "extra_github_repos": [], "statement_repos": [], "web_search_cmd": None,
                    "max_age_days": 3, "user_agent": "mining-science-prior-work/0.1 (+https://github.com/rolottr/mining-science-erdos-swarm)"},
     "banned_models": [],
@@ -106,9 +108,25 @@ def config_path():
 def load(path=None):
     p = path or config_path()
     if not p:
-        return _merge(DEFAULTS, {})
+        cfg = _merge(DEFAULTS, {})
+        cfg["_config_dir"] = os.getcwd()
+        return cfg
     with open(p, encoding="utf-8") as f:
-        return _merge(DEFAULTS, json.load(f))
+        cfg = _merge(DEFAULTS, json.load(f))
+    cfg["_config_dir"] = os.path.dirname(os.path.abspath(p))
+    return cfg
+
+
+def resolve_path(path, base_dir=None):
+    """Expand ~ and $VARS; if relative and base_dir is given, resolve relative to base_dir."""
+    p = expand(path)
+    if p and base_dir and not os.path.isabs(p):
+        return os.path.normpath(os.path.join(base_dir, p))
+    return p
+
+
+if __name__ == "__main__":
+    print(__doc__.strip())
 
 
 def expand(path):

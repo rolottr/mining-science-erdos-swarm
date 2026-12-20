@@ -6,6 +6,7 @@ the skill instead of repeating it. Fill the `<...>` fields; delete what does not
 | Prompt | For | Tier and role |
 |---|---|---|
 | `proving-seat-round.md` | a proving seat, one round on one sub-goal | 3 `prover`; 2 `lean-grinder` once the route is fixed |
+| `new-pathways-session.md` | dual-track discovery (calibrated witness funnel or obstruction-breaking synthesis) | 3 `prover`, 2 `checker` |
 | `blind-second-attempt.md` | a reviewer from another model family | 2 `reviewer`; 3 `headline-reviewer` before going public |
 | `catalogue-sweep.md` | screening many problems cheaply for tractability | 1 `triage` |
 | `obstruction-writeup.md` | a seat that stops, to record why a route fails | the stopping seat's own tier |

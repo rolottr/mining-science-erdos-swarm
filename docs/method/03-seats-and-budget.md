@@ -93,7 +93,7 @@ declarations written or files audited, numbers that grow whether or not any prob
 date, problem, seat, model family, hypothesis, what was run, result, kept, evidence. Use `tools/attempts.py`:
 
 ```sh
-python3 tools/attempts.py show --file research/attempts.tsv --problem N     # before every attempt
+python3 tools/attempts.py show --file research/attempts.tsv --problem N --all  # before every attempt
 python3 tools/attempts.py add --file research/attempts.tsv --problem N --seat prover-2 --family openai \
   --hypothesis "..." --ran "..." --result refuted --kept no --evidence runs/prover-2/result.md
 ```
@@ -104,25 +104,62 @@ ends. The log only helps if it is read; that is why `show` is part of every brie
 
 ## Stop rule
 
-A seat stops and writes an obstruction note (`prompts/obstruction-writeup.md`) when:
+Fix a written stop rule (`research/maps/<problem>_stop.md`, `skills/stop-rule`, template
+`templates/research/stop.md`) before a problem gets its second proving round or holds multiple seats. It fixes
+in advance: what closes what, what actually counts as progress (a gap claim on the lemma map reaching completed
+`reviewed` or `lean`, a viable route's transitive remaining unreviewed count dropping, or an independently
+verified counterexample — never pending reviews, provisional candidates, reformulations, empty maps, or
+unchecked claims), when an individual line of attack is retired (two consecutive rounds on the same open claim,
+or a failed check plus one failed repair), dated or seat-hour checkpoints read against `tools/lemma_map.py status`
+(where expiry takes precedence), and immediate stops.
 
-- two consecutive attempts fail for the same structural reason, or
-- the sub-goal turns out to need a statement at least as hard as the open problem, or
-- its time budget ends.
+When a line or problem is parked, write an obstruction note to `research/obstructions/<problem>.md` (using
+`prompts/obstruction-writeup.md` as a read-only template) stating what was tried, where each line stopped, the
+smallest counterexamples, and what would reopen it. Parking is not failure; it prevents later seats from
+repeating dead ends.
 
-An obstruction note says what was tried, why it fails, and what would have to be true for the route to work.
-It is a result: it stops the next seat from repeating the same work. Problems behind deep analytic barriers are
-usually best parked this way after a few seat-hours.
+## Persistent deep-turn authors vs short idea lotteries
+
+Short-turn "idea lotteries" (spawning many short exploratory seats on one hard problem) tend to accumulate
+dozens of unchecked claims while spending a quarter or more of total model budget on coordination, handovers,
+and triage. Once a target has a verified statement, a lemma map, and one or two surviving routes, prefer
+**persistent deep-turn authors** (for example two persistent authors per target working on disjoint routes in
+long focused turns) paired with mandatory `skills/check-first` scripts before any turn settles. Use short
+bursts only for structured Phase 2 `new-pathways` synthesis or calibrated computational probes with a hard
+kill switch.
+
+## Parallel independent problem desks and specialized roles
+
+Routing every seat start through a single central coordinator creates an admission bottleneck: while the
+central coordinator spends a long turn reconciling logs or answering questions, every active problem sits
+idle. Two architectural patterns remove that bottleneck:
+
+- **Independent problem desks:** when running several targets in parallel, give each problem desk a fixed
+  share of provider slots (and its own disjoint CPU-core block via `jobs.allowed_cpus` / `--allowed-cpus`) so
+  each desk runs its own guards, updates its own lemma map, and launches seats without waiting on another
+  desk. Keep routine cross-desk bookkeeping (seat inventory, attempt-log validation, lemma-map health, and
+  guard checks) in a Tier-0 deterministic script (`tools/tick.py`) rather than coordinator model turns.
+- **Specialized multi-host topology:** separate lightweight reasoning/coordination hosts (laptops or desktops)
+  from a dedicated Linux compute host running bounded `systemd-run` jobs. Optionally split support work across
+  dedicated roles or bots — **Scout** (prior work and target screening), **Referee** (blind cross-family
+  reviews on frozen packets), **Compute** (bounded calibrated searches), and **Lean** (upstream bridges,
+  serialized builds, and `lean_gate.py`).
 
 ## Counterexample search
 
-Every target gets a search for counterexamples next to the proving seats, on CPUs, not in model seats:
-a short program, written by one seat, reviewed by another, run with `tools/jobs.py` on idle cores. Rules:
+Every target gets a calibrated search for counterexamples next to the proving seats, on CPUs, not in model seats:
+a short program, written by one seat, with frozen spec and pruning rules reviewed by another seat before scale-up,
+calibrated against known small values and a direction-aware planted violation plus restored positive control,
+and run with `tools/jobs.py submit NAME --cpus ... --mem ... --wall ... -- <cmd>` on idle cores. Rules:
 
+- state the full quantifier order and what positive/negative outcomes each settle;
 - exact arithmetic; no `python -O`; explicit checks instead of `assert`;
 - record the search bounds (what was searched, in what order, what was pruned and why);
-- a found object is checked by a second, simpler program before anyone believes it;
-- an empty search is a bound on where counterexamples can be, never evidence that there are none.
+- a found object is checked on canonical witness bytes by a second, simpler, independent program verifying every
+  quantifier condition directly before anyone believes it;
+- classify every completed run as **verified witness**, **exhausted stated domain** (only an independently
+  replayed exhaustion/infeasibility proof justifies an exclusion bound; never evidence that no counterexample
+  exists outside the stated domain), or **inconclusive / timeout** (never reported as a bound).
 
 Procedure: `skills/counterexample-hunt`.
 
@@ -199,14 +236,44 @@ summaries down a tier often pays for the closing attempts.
 Mix families on purpose: author and reviewer from different families, two programs from different families, and
 a fallback family for each role in case a quota runs out.
 
-### Concurrency and hardware
+### Concurrency, hardware, and host-health guardrails
 
-- Seats: one coordinator, at most three proving seats per target, and reviewers on demand. More seats on one
-  target tend to produce duplicate work, not faster closure.
-- Compute: counterexample searches and certificate checks run on any spare machine through `tools/jobs.py`.
-  CPU pinning (`--cpus`) keeps searches from starving the Lean builds.
-- Lean builds with Mathlib need several GB of RAM per build; do not run more parallel builds than the
-  machine holds.
+- **Seats:** independent problem desks with fixed provider slot shares (typically two persistent authors per
+  active target, plus on-demand reviewers and calibrated Tier-0 compute). Track real provider quotas directly
+  instead of layering artificial internal throttles that stall free capacity; keep hard caps (`usage_guard.py`)
+  and configurable model-block guardrails active.
+- **Configurable model-block hooks:** if one model tier is dramatically more expensive per unit of progress
+  than another on the same provider, enforce a pre-run model-block hook reading a local `blocked-models.txt`
+  list in addition to `banned_models` in `swarm.json`. Because agent wrappers can overwrite `hooks.json`
+  during updates, register the hook file in `usage.hook_check` so `tools/usage_guard.py guard` warns
+  immediately if the hook disappears.
+- **Bounded compute and CPU-block partitioning:** run searches, `check-first` scripts, and Lean builds on a
+  dedicated Linux compute host via `tools/jobs.py submit NAME --cpus ... --mem ... --wall ... -- <cmd>`
+  (`tools/job_limits.py` enforces cgroup v2 `MemoryMax`, `MemorySwapMax=0`, `OOMPolicy=kill`, `RuntimeMaxSec`,
+  and locked `CPUAffinity` under `systemd-run --user`). On shared hosts, assign disjoint CPU blocks per desk or
+  swarm via `jobs.allowed_cpus` (CLI `--allowed-cpus` can narrow but never widen the configured block) so
+  concurrent swarms never collide on cores.
+- **Lean/Lake serialization and laptop safety:** Lean builds with Mathlib can consume many GiB of RAM per
+  process and trigger kernel panics if launched in parallel on developer laptops or desktops. Never run
+  parallel `lake`/`lean` builds on local Macs/laptops; run heavy Lean builds on the Linux compute host under
+  an exclusive absolute `--lock /abs/path/to/lean.lock` file (`flock`, polled nonblocking against `stop` and
+  `--wall`), one allowed CPU (`--cpus 0`), and `LEAN_NUM_THREADS=1` (`lake` itself has no `-j` option; verify
+  process concurrency on the target toolchain). If a tiny local check is unavoidable, run one build at a time
+  under a shared `--lock` with `LEAN_NUM_THREADS=1`.
+- **Smart host-health thresholds (`tools/host_health.py`):**
+  - Run `python3 tools/host_health.py monitor --interval 10` as a persistent 10-second loop (or feed samples
+    from an external daemon into `HostHealthMonitor`) so sustained PSI and rolling swap windows preserve state
+    across intervals; one-shot `host_health.py check` inspects instantaneous thresholds only.
+  - Distinguish **confined cgroup OOM** (`CONSTRAINT_MEMCG` inside a bounded job's own cgroup — stops only
+    that job) from **machine-wide OOM** (global OOM, kernel panic, or OOM during uncapped work — halts new
+    launches on the host).
+  - Avoid halting on tiny nonzero memory PSI (`0.03%`–`0.2%` is normal during capped 1-CPU compiles even with
+    tens of GiB free): stop immediately at high PSI (for example `>= 5%`), or after sustained pressure above a
+    small threshold (for example `> 1%` for six consecutive 10 s intervals on capped 1-CPU jobs).
+  - Use rolling swap-growth checks for lightweight workloads (stop on six consecutive rising 10 s intervals —
+    counting the first rising interval — or `>= 64 MiB` growth inside any 60 s sliding window, rather than a
+    single isolated swap tick); keep immediate swap stops for heavy workloads, and exempt lightweight
+    remote-only reasoning hosts that run no local compute from local CPU-idle halts.
 
 ## Reporting
 

@@ -13,35 +13,31 @@ description: 'Search for counterexamples or finite certificates with programs on
 
 ## Steps
 
-1. **State exactly what is searched.** "All graphs on n ≤ 11 vertices with property P, up to isomorphism" — with
-   the generator, the pruning rules and why each pruning rule is sound.
-2. **Write the program** (one seat) with:
+1. **State the exact quantifier order, domain, and outcome scope.** Write the full quantifier order (e.g., `∀G` vs `∀n ∃G`), the exact domain ("all simple graphs on n ≤ 11 vertices with property P, up to isomorphism"), the generator, random seeds if any, every pruning rule with its soundness justification, and what positive vs negative outcomes each settle. Lifting a finite slice or claiming optimality requires a separate mathematical argument.
+2. **Write and calibrate the program** (one seat) with:
    - exact integer or rational arithmetic, never floating point for decisions;
    - explicit checks (`if not ok: raise SystemExit(...)`), not `assert`, which `python -O` removes;
-   - a `--self-test` mode with planted cases it must find (negative controls);
-   - output that another program can compare: sorted, one object per line, or JSON.
-3. **Review the program** (another seat, another family if possible): read the pruning rules against their
-   justification before the run, not after.
-4. **Run it as a job**, never in a model session:
+   - a mandatory direction-aware calibration gate (`--self-test` mode): reproduce exact known small values on a frozen reference suite (cross-checked on canonical witness bytes against an independent reference) AND test a named planted violation tailored to the claim's direction (for `∀x, f(x) ≤ B`, tighten `B` downward or inject a violating object — relaxing `B` upward does not fail a passing object; exit with a dedicated non-zero violation code such as `10` and print a structured `VIOLATION:` record, never conflating a generic crash `exit 1` with calibration) AND pass a restored positive control (`exit 0`, `CONTROL_OK`);
+   - canonical machine-readable output (canonical witness bytes and per-condition check status, sorted or JSON) so another implementation can compare with `tools/crosscheck.py`.
+3. **Review the program before scale-up** (another seat, another family if possible): inspect the frozen spec, generator, pruning rules against their justification, and calibration output before launching the full run, not after.
+4. **Run it as a bounded job**, never in a model session and never uncapped on a shared host:
 
    ```sh
-   python3 tools/jobs.py submit hunt-11 --cpus 0-5 -- python3 search.py --n 11
-   python3 tools/jobs.py wait hunt-11 --timeout 36000      # one blocking call
+   python3 tools/jobs.py submit hunt-11 --cpus 0-5 --mem 8G --wall 36000 -- python3 search.py --n 11
+   python3 tools/jobs.py wait hunt-11 --timeout 36600      # one blocking call
    ```
 
    Estimate the size first: count the objects at n − 1 and n − 2 and extrapolate. If the next order needs more
-   than a day of the machine, stop and look for a reduction instead.
-5. **A hit** is checked by a second, simpler program (brute force on that one object) before anyone believes it.
-6. **No hit** is recorded as a bound: what was searched, with which program at which commit, how long, which
-   ranges were pruned and why.
-7. **Two programs** for anything that will be published as computer-assisted: a second, independent program, and
-   `tools/crosscheck.py` on every case both cover. Write down what the two share (generator, reduction, tables):
-   that is the trusted base.
+   than a day of the machine, stop and look for a reduction instead (see `skills/new-pathways`).
+5. **Classify the outcome honestly** into exactly one of three states:
+   - **Verified witness:** a hit re-verified on canonical witness bytes by a second, simpler, independent program checking every quantifier condition directly before anyone believes it.
+   - **Exhausted stated domain:** the entire stated finite domain completed without timeout AND the exhaustion/infeasibility claim is backed by an independently replayed certificate (independent exhaustive enumeration, DRAT/LRAT, or exact rational dual certificate — a solver status or heuristic search alone is not an exhaustion proof). Only this state justifies an exclusion bound; record program, commit, duration, pruning rules, and certificate replay.
+   - **Inconclusive / timeout:** heuristic search, partial coverage, or wall-time expiry. Never report an inconclusive "no hit" as an exclusion bound.
+6. **Two independent programs and honest `crosscheck.py` scope** for anything published as computer-assisted: write a second independent program (ideally another model family), compare canonical witness bytes and per-condition outputs with `tools/crosscheck.py` on every case both cover, and remember that `crosscheck.py` compares output bytes only — it does not prove independence or domain coverage. Write down every shared dependency (generator, reduction, tables, solver) as the trusted base.
 
 ## Output
 
-`research/searches/<problem>_<what>.md` with the statement searched, program and commit, command lines, run
-times, output hashes, the result (hit or bound), and the shared trusted base. Add an attempt-log row.
+`research/searches/<problem>_<what>.md` with the exact quantifier statement and domain searched, frozen spec and pruning review, calibration report, program and commit, command lines, run times, canonical output hashes, outcome class (`verified witness` / `exhausted stated domain` / `inconclusive`), certificate replay (for bounds), and the shared trusted base. Add an attempt-log row.
 
 ## With Orca / without Orca
 

@@ -30,8 +30,8 @@ Do this with a seat that has **not** seen any proof or proof attempt for this st
    proof. The gate is expected to FAIL now (the `sorry` shows in the scan and the axiom audit); that is not a
    broken bridge. Never prove the bridge directly from upstream's side instead: the gate fails a bridge whose
    proof does not use the project's theorem. Once the main theorem is proved,
-   `lean_gate.py --theorem THM --bridge MOD:BRIDGE --bridge-target Upstream.erdos_N` must print
-   `statement fidelity: kernel-checked`.
+   `lean_gate.py --module Pkg.Main --theorem Pkg.Main.thm --bridge MOD:BRIDGE --bridge-target Upstream.erdos_N`
+   must print `statement fidelity: kernel-checked`.
 
 2. **No upstream declaration?** Then fidelity is text-checked at best. Write down who compared what, and label the
    result `upstream-text-checked` or `own-formulation`.

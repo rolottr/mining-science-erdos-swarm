@@ -14,18 +14,31 @@ description: 'Steps before a result becomes public or gets a new version - gate,
 Copy this list into the release issue or the result file and tick each line with evidence (a command output or a
 link). Skeleton repository: `templates/result-repo/`.
 
+> **Private-hold option:** Not every verified partial result has to be published immediately. If the lead
+> chooses to hold a promising partial lead private while pursuing a full proof, keep the same verification
+> discipline (dated prior-work record, `skills/lemma-map`, `skills/blind-review`, `skills/lean-gate`) and run
+> this checklist when the lead clears publication.
+
 ## Before the first public version (preliminary)
 
-- [ ] `lean_gate.py` prints `RESULT: PASS` (paste the output) — or, for computer-assisted parts, two programs and
-      `crosscheck.py` agree and the trusted base is written down.
+- [ ] `lean_gate.py` prints `RESULT: PASS` (paste the output) — or, for computer-assisted parts, two independent
+      programs and `crosscheck.py` agree on canonical outputs, exhaustion certificates (if any) are replayed,
+      and the shared trusted base is written down.
 - [ ] Statement check done by a seat that had not seen the proof (`skills/statement-check`): bridge or text-check
       recorded, witnesses, back-translation.
-- [ ] Prior-work recheck run **today** against the saved search (`skills/prior-work-search`): every new hit read,
-      verdict updated, recheck saved; `release_check.py prior-work research/prior_work/N.json` passes. The README's
-      Prior work section lists what overlaps and is dated.
+- [ ] Independent cross-family blind review completed on the pinned proof or program (`skills/blind-review`,
+      recording reviewer family, date, pinned commit, verdict, and disposition of every objection) — **mandatory
+      before any `"proved"` label** (prose-only proofs require three families plus a human mathematician;
+      preliminary releases without completed proof review must label the result `"claimed"` / `"preliminary"` and
+      list the missing review explicitly at the top).
+- [ ] Prior-work recheck run **today** against the saved search (`skills/prior-work-search` using
+      `--save-pending` and `--accept`): every new hit read, verdict updated, reviewed bytes promoted;
+      `release_check.py prior-work research/prior_work/N.json --problem N` passes. The README's Prior work
+      section lists what overlaps and is dated.
 - [ ] README has: theorem in words and Lean; **What is not claimed**; evidence labels on the three axes; **Prior
       work**; **How to verify** (one command); **AI involvement** (families, roles, human checks); licence.
-      Check: `python3 scripts/lint_docs.py --result-readme README.md`.
+      Check from a result repository: `python3 "$SWARM_TOOLS/../scripts/lint_docs.py" --result-readme README.md`
+      (or `python3 scripts/lint_docs.py --result-readme README.md` inside the toolkit clone).
 - [ ] First lines say "preliminary" and which checks were done and which were not.
 - [ ] Author fields use the publishing account's own name or handle; no personal e-mail unless the person chose to
       publish one.
@@ -40,10 +53,12 @@ link). Skeleton repository: `templates/result-repo/`.
       definition or structure changed or removed. A changed statement needs a new name and a major version.
 - [ ] Headline result (new range, new case): release now. Minor (corollary, small extension): batch, at most one
       release per repository per day. Error fix: release now, with a dated Correction line at the top.
-- [ ] Wording review by someone other than the author: read the README as a stranger. Every "new" is "no earlier
-      claim found on DATE in these sources". Corollaries are under their theorem.
+- [ ] Wording review (separate from mathematical proof review) by someone other than the author: read the README
+      as a stranger. Every "new" is "no earlier claim found on DATE in these sources". Corollaries are under
+      their theorem.
 - [ ] Your results list (if you keep one; template `templates/research/results.json`) updated with the three
-      labels, limits and trusted base; `python3 scripts/lint_docs.py --results FILE` passes.
+      labels, limits and trusted base; `python3 "$SWARM_TOOLS/../scripts/lint_docs.py" --results FILE` passes
+      (or `python3 scripts/lint_docs.py --results FILE` inside the toolkit clone).
 
 ## Registries, trackers and upstream (human only)
 

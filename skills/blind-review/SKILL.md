@@ -16,8 +16,18 @@ description: 'Try to break a claimed proof (Lean or prose) as a reviewer from a 
 - Pick a reviewer from a **different model family** than the author. For prose proofs without Lean, three model
   families can raise a result only to `claimed-ai-reviewed`; the word "proved" needs a human mathematician
   (docs/method/02).
-- Give the reviewer: the statement, the proof (or the Lean files plus the gate output), the definitions, and the
-  dated prior-work table. **Do not** give: the author's verdict, summaries ("all checks pass"), other reviews.
+- **Common blind review packet** (identical across `skills/blind-review`, `skills/lemma-map`, and
+  `prompts/blind-second-attempt.md`). Give the reviewer pinned copies of:
+  1. the target statement and catalogue wording (at a pinned commit);
+  2. all definitions used;
+  3. the proof or program source (at a pinned commit);
+  4. the small-case `skills/check-first` script and output (or search/calibration record);
+  5. the `skills/lean-gate` and bridge evidence (for Lean results) or `tools/crosscheck.py` output and shared
+     trusted base (for computer-assisted results);
+  6. the `skills/lemma-map` dependency snapshot for the claim's premises with earned and derived statuses
+     (`tools/lemma_map.py status`);
+  7. the dated prior-work table (`research/prior_work/N.md`).
+  **Do not** give: the author's verdict, summaries ("all checks pass"), other reviews, or narrative chat history.
 - Time box: 1 to 3 hours. Brief template: `prompts/blind-second-attempt.md`.
 
 ## Steps (for the reviewer)

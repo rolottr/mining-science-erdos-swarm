@@ -23,11 +23,12 @@ and blog posts. Search before you prove, and search again before you publish.
    into the brief.
 2. **Before any novelty wording**: "new", "first", "unclaimed", "no earlier", "open" in anything public.
 3. **Right before release**: a recheck against the saved search, so everything new since then is read. A
-   recheck (and a watch) asks every source again and does not read the cache; a plain search reads answers
-   cached in the last 12 hours unless given `--refresh`.
+   recheck (and a watch) asks every source again and never reads the cache or same-day cache; a plain search
+   reads answers cached in the last 12 hours unless given `--refresh`.
    `tools/release_check.py` refuses a release whose saved search is older than `prior_work.max_age_days`
-   (default 3) unless a reason is given with `--allow-stale`, and refuses a search in which a source failed
-   unless a reason is given with `--allow-partial`. A search in which no source answered is always refused.
+   (default 3) unless a reason is given with `--allow-stale`, refuses a search in which a source failed
+   unless a reason is given with `--allow-partial`, and always refuses replay/fixture records or searches
+   in which no source answered.
 
 For targets active for weeks, add them to a targets file and run `--watch` on a schedule (below).
 
@@ -53,8 +54,18 @@ For targets active for weeks, add them to a targets file and run `--watch` on a 
    closed pull requests and issues on formal-conjectures and on every repository in `prior_work.statement_repos`,
    GitHub repository and code search (by number and by title words), the Palomar registry search API, arXiv,
    Zenodo, OEIS (sequences given with `--oeis`, and any that mention the problem; the problem page row lists OEIS
-   ids it shows), and a web search hook if `prior_work.web_search_cmd` is set. Every source is dated. Exit 1 means
-   a source failed: an ERROR row is "not checked", never "nothing there".
+   ids it shows), and a web search hook if `prior_work.web_search_cmd` is set (see `tools/web_search.py` and
+   `tools/web_search.md`). Live GitHub repository, code, PR, and issue checks use the GitHub CLI (`gh api`),
+   which requires an authenticated `gh` session (`gh auth status` or `GH_TOKEN`). Every source carries its own
+   UTC fetch timestamp (`source_checked_at`). Transient failures (HTTP 408/429/5xx, timeouts, lost connections)
+   are retried once within a bounded per-search retry budget, and plain searches (without `--save`, `--recheck`,
+   `--watch`, or `--refresh`) reuse each source's successful result from earlier the same UTC day; fresh fetches
+   invalidate any superseded same-day cache entry. Exit 1 means a source failed: an ERROR row is "not checked",
+   never "nothing there".
+   For **private proving** only, if one upstream source is temporarily unreachable after retry, you may start
+   work using all reachable sources plus a manual/web-search fallback while explicitly recording every dated
+   gap under **Not checked** and retrying later; for **release-day rechecks**, the rule remains complete or no
+   release.
 
 2. **Read the hits** that could overlap with the planned statement. For each, one line: what it claims, in its
    own words, and how it relates to the target (same statement, weaker, stronger, different variant, unrelated).
@@ -90,28 +101,37 @@ seat adds beyond the existing result.
 ## Recheck before release
 
 ```sh
-python3 tools/prior_work.py --recheck research/prior_work/N.json --out research/prior_work/N-recheck.md
+python3 tools/prior_work.py --recheck research/prior_work/N.json \
+  --save-pending research/prior_work/N-pending.json --out research/prior_work/N-recheck.md
 ```
 
-It reruns the saved search with the same parameters and lists hits that are new or changed since then (exit 3).
-Read each one and update the verdict. Then accept the recheck, which makes it the new saved search. `--use-cache`
-saves the answers you just read (cached for `cache_ttl_hours`) instead of asking every source a second time:
+It reruns the saved search live (never reusing cached or same-day cached results), saves the exact reviewed
+record to `research/prior_work/N-pending.json`, renders the diff from those same bytes into
+`research/prior_work/N-recheck.md`, and exits 3 when hits are new or changed (exit 1 if a source failed).
+Read every new or changed hit and update the verdict in `research/prior_work/N.md`. Then atomically promote
+that exact reviewed file as the new saved search without running a second search:
 
 ```sh
-python3 tools/prior_work.py --recheck research/prior_work/N.json --save research/prior_work/N.json --use-cache
-python3 tools/release_check.py prior-work research/prior_work/N.json
+python3 tools/prior_work.py --accept research/prior_work/N-pending.json --into research/prior_work/N.json
+python3 tools/release_check.py prior-work research/prior_work/N.json --problem N
 ```
+
+`--accept` validates the pending record, refuses replay/fixture/cached records or failed sources (unless a
+human explicitly records `--allow-partial REASON`), verifies the target matches and timestamps did not move
+backward, and atomically replaces `research/prior_work/N.json`.
 
 ## Watch active targets
 
 ```sh
-# targets.txt: one per line, "N | title words | A000000" (title and OEIS ids optional)
-python3 tools/prior_work.py --watch targets.txt --report-dir reports/prior_work
+# targets.txt: one per line, "N | title words | A000000 | optional.domain" (only N required)
+python3 tools/prior_work.py --watch research/targets.txt --report-dir research/prior_work/watch
 ```
 
-It keeps a baseline per target, writes `N-latest.md` and `summary.md`, and exits 3 when something is new. It opens
-nothing and posts nothing. Run it from cron or a scheduled CI job; a person or the coordinator reads the summary.
-Nothing is accepted until someone runs the recheck with `--save`.
+It keeps a baseline per target at `research/prior_work/watch/N.json`, writes `N-latest.md` and `summary.md`,
+and exits 3 when something is new. It opens nothing and posts nothing. Run it from cron or a scheduled CI job;
+a person or the coordinator reads the summary. Nothing is accepted until someone runs the `--recheck
+research/prior_work/watch/N.json --save-pending ...` and `--accept ... --into research/prior_work/watch/N.json`
+flow above.
 
 ## Rules
 

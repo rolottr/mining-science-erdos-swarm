@@ -113,7 +113,7 @@ pass.
 **What it looks like.** One repository gets several releases in a few hours; theorem names or statements change
 between tags; registries and other people's code point at names that no longer exist.
 
-**Detect.** `git tag` dates; `tools/release_check.py decls --old vX.Y.Z --prior-work FILE` reports removed or changed declarations.
+**Detect.** `git tag` dates; `tools/release_check.py decls --old vX.Y.Z --prior-work FILE --problem N` reports removed or changed declarations.
 
 **Prevent.** Release a headline result at once; batch minor ones (corollaries, small extensions) into at most one
 release per repository per day; fixes to errors go out at once. Once tagged, a theorem's name and statement do not
@@ -140,3 +140,57 @@ deny-list kept outside the repository) and gitleaks, on the tree and on every co
 
 **Prevent.** Run both in a pre-commit hook (`make hooks`) and in CI. Keep your own deny-list in
 `.sanitize-extra.txt`, which git ignores.
+
+## Central coordinator admission bottleneck and short idea-lottery sprawl
+
+**What it looks like.** Every problem waits on one central coordinator turn for admission, ledger updates, and
+next briefs. Meanwhile, short exploratory "idea lottery" turns flood the workspace with unchecked claims while
+burning a quarter or more of total compute on coordination and handovers.
+
+**Detect.** Measure the share of model turns spent on coordination/bookkeeping versus proving, and count the
+ratio of `unchecked` claims to `reviewed` claims on each problem's lemma map.
+
+**Prevent.** Split active problems into **parallel independent problem desks** with fixed provider slot shares
+and disjoint compute core blocks, offload routine bookkeeping to a Tier-0 script (`tools/tick.py`), and assign
+**persistent deep-turn authors** (paired with mandatory `skills/check-first` scripts, `skills/lemma-map`, and
+`skills/stop-rule`) instead of short-turn idea lotteries.
+
+## Parallel Lean builds exhausting host memory
+
+**What it looks like.** Multiple `lake build` or `lean` processes run simultaneously on a developer laptop or
+desktop (or uncapped on a shared server), rapidly consuming tens of gigabytes of RAM, filling swap, and
+triggering a kernel panic or system freeze.
+
+**Detect.** Check for parallel `lake`/`lean` processes without cgroup memory caps or shared build locks, and
+inspect host swap/compressor growth.
+
+**Prevent.** Run heavy Lean/Mathlib builds on a dedicated Linux compute host through `tools/jobs.py submit`
+with explicit `--cpus`, `--mem`, `--wall`, a shared absolute `--lock /abs/path/to/lean.lock` file (`flock`),
+and `LEAN_NUM_THREADS=1` (`lake` itself has no `-j` flag). Never run parallel `lake`/`lean` builds on developer
+laptops or desktops.
+
+## Over-sensitive host-health stops and core collisions
+
+**What it looks like.** Healthy compute hosts halt repeatedly because a capped 1-CPU compile shows `0.03%`–`0.2%`
+memory PSI with tens of GiB free, a single isolated swap page triggers a stop, a bounded job hitting its own
+`MemoryMax` (`CONSTRAINT_MEMCG`) halts unrelated work, or two swarms on a shared host land on the same CPU cores.
+
+**Detect.** Inspect kernel journal OOM records (`tools/host_health.py classify-oom`), PSI trends, and running
+processes on the host before accepting a hold.
+
+**Prevent.** Classify confined cgroup OOMs (`CONSTRAINT_MEMCG`, kills only that job) separately from
+machine-wide OOMs (`tools/host_health.py`), use sustained PSI (`> 1%` for six 10 s intervals on 1-CPU capped
+jobs; `>= 5%` immediate) and rolling swap-growth thresholds (`>= 64 MiB` or six rising intervals), partition
+shared hosts into disjoint CPU blocks (`jobs.allowed_cpus`), and exempt remote-only reasoning hosts with no
+local compute from local CPU-idle stops.
+
+## Silently overwritten model-block hooks
+
+**What it looks like.** A pre-run CLI hook configured to block an unusually expensive model stops firing after
+an agent wrapper or IDE update regenerates `hooks.json`, quietly burning quota on the blocked model.
+
+**Detect.** Check the hook configuration file before every launch rather than assuming a one-time setup persists.
+
+**Prevent.** Register the hook path and expected marker in `usage.hook_check` in `swarm.json` so
+`tools/usage_guard.py guard` warns immediately whenever the hook file is missing or overwritten, alongside
+`banned_models` in `swarm.json`.

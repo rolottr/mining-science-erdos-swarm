@@ -1,7 +1,8 @@
 # Scheduled prior-work watch for a working repository. Copy to .github/workflows/prior-work-watch.yml.
 # It reruns the saved search for every target in research/targets.txt and uploads the reports as a build
-# artifact. It opens nothing, posts nothing and commits nothing: a person reads the summary and accepts new
-# hits with `prior_work.py --recheck research/prior_work/N.json --save research/prior_work/N.json`.
+# artifact. It opens nothing, posts nothing and commits nothing: a person reads the summary, reviews a fresh
+# recheck (`prior_work.py --recheck research/prior_work/watch/N.json --save-pending pending.json --out recheck.md`),
+# and atomically accepts those reviewed bytes (`prior_work.py --accept pending.json --into research/prior_work/watch/N.json`).
 # The baselines live in research/prior_work/watch/ in the repository; commit them after the first local run.
 name: prior-work watch
 

@@ -10,15 +10,22 @@ provider, model, start, end, seat seconds, brief and output size). The universal
 seat-hour: wall-clock time a seat ran. Limits come from swarm.json:
 
   "providers": {"codex": {"max_seat_hours_per_day": 20, "max_runs_per_hour": 6, ...}},
-  "usage": {"window_hours": 1, "warn_fraction": 0.7, "prices_usd_per_seat_hour": {"codex": 4.0},
-            "max_seat_hours_per_day_by_tier": {"3": 6}},   # tier caps: a tier-3 seat past 6 h in 24 h is refused
+  "usage": {"window_hours": 1, "warn_fraction": 0.7, "hold_on_warning": false,
+            "prices_usd_per_seat_hour": {"codex": 4.0},
+            "max_seat_hours_per_day_by_tier": {"3": 6},
+            "hook_check": [{"path": "~/.config/agent/hooks.json", "contains": "block-models", "label": "model-block hook"}]},
   "banned_models": ["some-expensive-model"]
+
+`usage.hook_check` is an optional list of `{path, contains, label}` entries to verify that a pre-run
+model-block hook is still installed (agent wrappers can overwrite hook files during updates). A missing
+file or missing marker raises a warning (level 1).
 
 Cost figures are estimates you supply; nothing here knows what a provider charges. Character counts
 are a floor, not a token count: agents re-read files and their own context many times per run.
-If your provider reports plan usage, check it as well: this guard only sees what the seat runner recorded.
+If your provider reports live plan usage or quota, track that directly rather than relying on
+artificial internal throttles: this guard only sees what the seat runner recorded.
 """
-import argparse, datetime as dt, json, os, sys
+import argparse, datetime as dt, json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import swarmcfg  # noqa: E402
@@ -27,7 +34,30 @@ UTC = dt.timezone.utc
 
 
 def ts(s):
-    return dt.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC) if s else None
+    if s is None:
+        return None
+    if not isinstance(s, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z", s, re.ASCII):
+        raise ValueError("expected UTC YYYY-MM-DDTHH:MM:SS[.ffffff]Z")
+    fmt = "%Y-%m-%dT%H:%M:%S" + (".%f" if "." in s else "") + "Z"
+    return dt.datetime.strptime(s, fmt).replace(tzinfo=UTC)
+
+
+def closed_queue(record):
+    """A reconciled or refused queue entry can end without ever starting a worker."""
+    recovery = record.get("recovery")
+    if not isinstance(recovery, dict) or recovery.get("state") not in (
+        "stale queue closed at reconciliation",
+        "refused at admission",
+    ):
+        return False
+    if recovery.get("state") == "stale queue closed at reconciliation":
+        if any(record.get(k) is not None for k in ("actual_start", "exit", "seat_seconds")):
+            return False
+    else:
+        if record.get("actual_start") is not None or record.get("seat_seconds") not in (0, 0.0, None):
+            return False
+    queued = ts(record.get("queued"))
+    return queued is not None and queued <= record["_end"] and ts(recovery.get("recorded")) == record["_end"]
 
 
 def runs(rd):
@@ -35,12 +65,38 @@ def runs(rd):
     if not os.path.isdir(rd):
         return out
     for n in os.listdir(rd):
+        path = os.path.join(rd, n, "meta.json")
         try:
-            with open(os.path.join(rd, n, "meta.json")) as fh:
+            with open(path) as fh:
                 m = json.load(fh)
-        except (OSError, ValueError):
+        except (FileNotFoundError, NotADirectoryError):
             continue
-        m["_start"], m["_end"] = ts(m.get("started")), ts(m.get("ended"))
+        except (OSError, ValueError) as exc:
+            raise ValueError("%s: %s" % (path, exc)) from exc
+        if not isinstance(m, dict):
+            raise ValueError("%s: expected a seat object" % path)
+        prov = m.get("provider")
+        if prov is not None and (not isinstance(prov, str) or not prov.strip()):
+            raise ValueError("%s: invalid provider" % path)
+        if m.get("queued") is not None:
+            try:
+                ts(m.get("queued"))
+            except ValueError as exc:
+                raise ValueError("%s: invalid queued: %s" % (path, exc)) from exc
+        for field, key in (("started", "_start"), ("ended", "_end")):
+            try:
+                m[key] = ts(m.get(field))
+            except ValueError as exc:
+                raise ValueError("%s: invalid %s: %s" % (path, field, exc)) from exc
+        if m["_end"] and not m["_start"]:
+            try:
+                closed = closed_queue(m)
+            except ValueError as exc:
+                raise ValueError("%s: invalid queue timestamp: %s" % (path, exc)) from exc
+            if not closed:
+                raise ValueError("%s: ended without started or confirmed queue closure" % path)
+        elif m["_end"] and m["_end"] < m["_start"]:
+            raise ValueError("%s: ended precedes started" % path)
         out.append(m)
     return out
 
@@ -53,15 +109,59 @@ def seat_hours(m, since, until):
     return (min(e, until) - max(s, since)).total_seconds() / 3600
 
 
+def check_hooks(cfg):
+    """Check configured model-block hook files for integrity.
+
+    Returns warning/error messages (malformed entries are prefixed with 'invalid hook_check: ' so
+    evaluate() fails closed at level 2). Relative hook paths resolve against cfg['_config_dir'].
+    """
+    issues = []
+    checks = cfg.get("usage", {}).get("hook_check")
+    if checks is None:
+        return issues
+    if not isinstance(checks, list):
+        return ["invalid hook_check: expected a list"]
+    base_dir = cfg.get("_config_dir") or os.getcwd()
+    for idx, item in enumerate(checks):
+        if not isinstance(item, dict):
+            issues.append("invalid hook_check: entry %d must be an object" % idx)
+            continue
+        raw_path = item.get("path")
+        marker = item.get("contains")
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            issues.append("invalid hook_check: entry %d missing non-empty 'path'" % idx)
+            continue
+        if not isinstance(marker, str) or not marker.strip():
+            issues.append("invalid hook_check: entry %d missing non-empty 'contains'" % idx)
+            continue
+        label = item.get("label") if isinstance(item.get("label"), str) and item.get("label").strip() else raw_path
+        path = swarmcfg.resolve_path(raw_path, base_dir=base_dir)
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            issues.append("%s missing (%s)" % (label, raw_path))
+            continue
+        if marker not in text:
+            issues.append("%s missing marker %r in %s" % (label, marker, raw_path))
+    return issues
+
+
 def evaluate(cfg, rd, provider=None, model=None, at=None, tier=None):
     """Return (level, message): 0 ok, 1 warn, 2 stop. With a tier, also apply that tier's seat-hour cap."""
     at = at or dt.datetime.now(UTC)
     if model and model in cfg.get("banned_models", []):
         return 2, "model %s is on the banned list" % model
-    rs = runs(rd)
+    try:
+        rs = runs(rd)
+    except ValueError as exc:
+        return 2, str(exc)
     provs = [provider] if provider else sorted(set(cfg["providers"]) | {m.get("provider") for m in rs if m.get("provider")})
     wf = float(cfg["usage"].get("warn_fraction", 0.7))
     level, msgs = 0, []
+    hook_issues = check_hooks(cfg)
+    for hi in hook_issues:
+        level = max(level, 2 if hi.startswith("invalid hook_check:") else 1)
+        msgs.append(hi)
     for p in provs:
         pc = cfg["providers"].get(p, {})
         mine = [m for m in rs if m.get("provider") == p]
@@ -118,7 +218,11 @@ def main(argv=None):
         return level
     at = dt.datetime.now(UTC)
     since = at - dt.timedelta(hours=a.hours)
-    rs = runs(rd)
+    try:
+        rs = runs(rd)
+    except ValueError as exc:
+        print("stop: %s" % exc, file=sys.stderr)
+        return 2
     print("Seat usage over the last %.0f h (from %s)" % (a.hours, rd))
     print("%-14s %5s %8s %10s %10s" % ("provider", "runs", "seat-h", "brief kB", "est. USD"))
     for p in sorted({m.get("provider", "?") for m in rs}):

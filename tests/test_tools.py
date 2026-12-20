@@ -53,8 +53,23 @@ class SanitizeScan(unittest.TestCase):
         self.assertEqual(rc, 0, out)
 
     def test_allow_marker(self):
-        rc, out = self.scan("example 192.168.0." + "1  sanitize: allow\n")
+        rc, out = self.scan("example 192.168.0." + "1  sanitize: allow(192.168.0." + "1)\n")
         self.assertEqual(rc, 0, out)
+        # Bare sanitize: allow must not suppress findings, nor hide a second match or deny-list hit
+        rc, out = self.scan("example 192.168.0." + "1  sanitize: allow\n")
+        self.assertEqual(rc, 1, out)
+        rc, out = self.scan("example 192.168.0." + "1 /Us" + "ers/alice/x  sanitize: allow(192.168.0." + "1)\n")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("home path", out)
+        rc, out = self.scan("hello Acme  sanitize: allow(Acme)\n", extra="acme\n")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("personal deny-list", out)
+        # Secrets are redacted in diagnostics and cannot be suppressed with allow()
+        tok = "gh" + "p_" + "a" * 36
+        rc, out = self.scan(tok + " sanitize: allow(" + tok + ")\n")
+        self.assertEqual(rc, 1, out)
+        self.assertNotIn(tok, out)
+        self.assertIn("[redacted,", out)
 
     def test_extra_and_require(self):
         rc, out = self.scan("hello Acme corp\n", extra="acme\n")
@@ -63,6 +78,32 @@ class SanitizeScan(unittest.TestCase):
         self.assertNotIn("acme", out.lower().split("deny-list")[1][:40])  # the entry itself is not echoed
         rc, out = self.scan("hello\n", args=["--require-extra", "--extra", "/nonexistent"])
         self.assertEqual(rc, 2)
+        # Empty deny-list file must also fail --require-extra
+        rc, out = self.scan("hello\n", extra="# comments only\n", args=["--require-extra"])
+        self.assertEqual(rc, 2)
+
+    def test_staged_unicode_and_nogit_fail_closed(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "-C", d, "init", "-q"], check=True)
+            extra = os.path.join(d, ".sanitize-extra.txt")
+            write(extra, "fixture-secret-string\n")
+            f = os.path.join(d, "example.md")
+            write(f, "fixture-secret-string\n")
+            subprocess.run(["git", "-C", d, "add", "example.md"], check=True)
+            write(f, "ok\n")  # working copy cleaned after staging
+            rc, out = run([os.path.join(SCRIPTS, "sanitize_scan.py"), "--root", d, "--staged", "--require-extra"])
+            self.assertEqual(rc, 1, out)
+            self.assertIn("staged:example.md", out)
+            # Unicode filename must be scanned properly without Git C-quoting loss
+            u = os.path.join(d, "café.md")
+            write(u, "fixture-secret-string\n")
+            subprocess.run(["git", "-C", d, "add", "café.md"], check=True)
+            rc, out = run([os.path.join(SCRIPTS, "sanitize_scan.py"), "--root", d, "--require-extra"])
+            self.assertEqual(rc, 1, out)
+            self.assertIn("café.md", out)
+        with tempfile.TemporaryDirectory() as nogit:
+            rc, out = run([os.path.join(SCRIPTS, "sanitize_scan.py"), "--root", nogit, "--git-history"])
+            self.assertEqual(rc, 2, out)
 
 
 class LintDocs(unittest.TestCase):
@@ -181,6 +222,13 @@ class Attempts(unittest.TestCase):
                 self.assertEqual(rc, 0, out)
             rc, out = run([os.path.join(TOOLS, "attempts.py"), "show", "--file", f, "--problem", "#99999"])
             self.assertIn("2 earlier attempts on #99999 (1 kept)", out)
+            rc, out = run([os.path.join(TOOLS, "attempts.py"), "show", "--file", os.path.join(d, "absent.tsv"), "--problem", "99999"])
+            self.assertEqual(rc, 0, out); self.assertIn("0 earlier attempts", out)
+            for i in range(25):
+                run([os.path.join(TOOLS, "attempts.py"), "add", "--file", f, "--problem", "99999", "--seat", "A",
+                     "--family", "openai", "--hypothesis", "hyp-%d" % i, "--ran", "x", "--result", "r", "--kept", "no"])
+            rc, out = run([os.path.join(TOOLS, "attempts.py"), "show", "--file", f, "--problem", "99999", "--all"])
+            self.assertEqual(rc, 0, out); self.assertIn("hyp-0", out); self.assertIn("hyp-24", out)
             rc, out = run([os.path.join(TOOLS, "attempts.py"), "check", "--file", f])
             self.assertEqual(rc, 0, out)
             open(f, "a").write("bad\trow\n")
@@ -282,6 +330,20 @@ class SeatAndGuard(unittest.TestCase):
         self.assertEqual(rc, 2, out)
         rc, out = run([os.path.join(TOOLS, "usage_guard.py"), "guard", "--model", "too-expensive"], env=self.env)
         self.assertEqual(rc, 2, out)
+
+    def test_hold_on_warning(self):
+        with open(self.cfg) as f:
+            cfg = json.load(f)
+        cfg["usage"] = {"hold_on_warning": True, "warn_fraction": 0.5}
+        cfg["providers"]["echo"]["max_runs_per_hour"] = 2
+        with open(self.cfg, "w") as f:
+            json.dump(cfg, f)
+        args = ["run", "--provider", "echo", "--brief", self.brief, "--workdir", self.d]
+        self.assertEqual(self.seat(*args, "--name", "first")[0], 0)
+        rc, output = self.seat(*args, "--name", "held", "--detach")
+        self.assertEqual(rc, 2, output)
+        self.assertIn("warn", output)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "runs", "held")))
 
     def test_detach_refused_by_guard_returns_at_once(self):
         # a banned model used to detach, die in the child, and leave `wait` hanging until its timeout
@@ -411,6 +473,47 @@ class RolesAndTiers(unittest.TestCase):
         self.assertEqual(json.load(open(os.path.join(self.d, "runs", "rev-other", "meta.json")))["review_of"], "claim")
         rc, out = self.seat("--role", "reviewer", "--name", "rev-x", "--review-of", "missing")
         self.assertEqual(rc, 2, out)
+
+    def test_detached_alias_preserves_role_family_and_queued_admission_rechecks(self):
+        import seat as seat_mod
+        from unittest.mock import patch
+        self.cfg["usage"] = {}
+        self.cfg["providers"]["router"] = {"family": "other", "cmd": ["true"], "stdin": "none", "result": "stdout", "max_concurrent": 2}
+        self.cfg["roles"]["alias-writer"] = {"tier": 2, "provider": "router", "family": "anthropic", "model": "opaque-alias"}
+        self.cfg["roles"]["alias-reviewer"] = {"tier": 2, "provider": "router", "family": "anthropic", "model": "claude-test"}
+        with open(self.cfg_file, "w") as f:
+            json.dump(self.cfg, f)
+        self.assertEqual(self.seat("--role", "alias-writer", "--name", "detA", "--detach")[0], 0)
+        rc, out = run([os.path.join(TOOLS, "seat.py"), "wait", "detA", "--every", "0.2", "--timeout", "10"], env=self.env)
+        self.assertEqual(rc, 0, out)
+        rc, out = self.seat("--role", "alias-reviewer", "--name", "detB", "--review-of", "detA")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("cross-family rule", out)
+
+        # Queued seat must re-check guard and hook after slot opens and refuse without booking a start
+        hook_file = os.path.join(self.d, "hook")
+        write(hook_file, "on")
+        self.cfg["providers"]["mockq"] = {"family": "other", "cmd": ["true"], "stdin": "none", "result": "stdout",
+                                          "max_concurrent": 1, "max_runs_per_hour": 1}
+        self.cfg["usage"] = {"hook_check": [{"path": "hook", "contains": "on"}], "hold_on_warning": True}
+        with open(self.cfg_file, "w") as f:
+            json.dump(self.cfg, f)
+        orig_acq = seat_mod.acquire
+
+        def at_slot(*args):
+            os.unlink(hook_file)
+            os.makedirs(os.path.join(self.d, "runs", "competing"), exist_ok=True)
+            json.dump({"started": seat_mod.now(), "ended": seat_mod.now(), "exit": 0, "provider": "mockq"},
+                      open(os.path.join(self.d, "runs", "competing", "meta.json"), "w"))
+            return orig_acq(*args)
+
+        with patch.dict(os.environ, self.env), patch.object(seat_mod, "acquire", at_slot):
+            rc = seat_mod.main(["run", "--name", "queued-new", "--provider", "mockq", "--workdir", self.d,
+                                "--brief", self.brief, "--runs-dir", os.path.join(self.d, "runs"), "--queue"])
+        self.assertEqual(rc, 2)
+        refused_meta = json.load(open(os.path.join(self.d, "runs", "queued-new", "meta.json")))
+        self.assertNotIn("started", refused_meta)
+        self.assertEqual(refused_meta["recovery"]["state"], "refused at admission")
 
     def test_family_comes_from_the_model(self):
         """A multi-family CLI running a Claude model is the anthropic family; role families count; case is ignored."""
@@ -913,7 +1016,7 @@ class PriorWorkRuns(unittest.TestCase):
         self.d = tempfile.mkdtemp()
         self.zen = json.loads(fixture("zenodo.json"))
         self.saved = (prior_work.http, prior_work.gh, prior_work.CFG)
-        prior_work.CFG = dict(prior_work.CFG, statement_repos=[], extra_github_repos=[], web_search_cmd=None)
+        prior_work.CFG = dict(prior_work.CFG, cache_dir=os.path.join(self.d, "cache"), statement_repos=[], extra_github_repos=[], web_search_cmd=None)
 
         def http(url, timeout=30):
             if "erdosproblems.com" in url:
@@ -990,8 +1093,51 @@ class PriorWorkRuns(unittest.TestCase):
         self.assertEqual(rc, 3, out)
         self.assertIn("New since the saved search (1)", out); self.assertIn("A disproof of Erdos problem 99999", out)
         self.assertEqual(self.main("--recheck", saved)[0], 3)  # still new: nothing is accepted automatically
-        self.assertEqual(self.main("--recheck", saved, "--save", saved)[0], 3)
+        pending = os.path.join(self.d, "99999-pending.json")
+        self.assertEqual(self.main("--recheck", saved, "--save-pending", pending)[0], 3)
+        self.assertEqual(self.main("--accept", pending, "--into", saved)[0], 0)
         self.assertEqual(self.main("--recheck", saved)[0], 0)  # accepted
+
+    def test_primed_day_cache_cannot_discard_reviewed_recheck_and_release_rejects_replay_or_bad_records(self):
+        import release_check
+        saved = os.path.join(self.d, "baseline.json")
+        pending = os.path.join(self.d, "pending.json")
+        self.assertEqual(self.main("99999")[0], 0)  # prime plain day cache
+        self.assertEqual(self.main("99999", "--save", saved)[0], 0)
+        self.zen["hits"]["hits"].append({"metadata": {"title": "New claim Erdos 99999", "description": "",
+                                                      "publication_date": "2030-12-20"},
+                                         "links": {"self_html": "https://example.org/hit"}})
+        rc, out = self.main("--recheck", saved, "--save-pending", pending, "--out", os.path.join(self.d, "review.md"))
+        self.assertEqual(rc, 3, out)
+        self.assertIn("New claim Erdos 99999", out)
+        self.assertEqual(self.main("--accept", pending, "--into", saved)[0], 0)
+        accepted = json.load(open(saved))
+        self.assertIn("New claim Erdos 99999", json.dumps(accepted))
+        self.assertEqual(accepted.get("reused"), {})
+        self.assertFalse(accepted.get("replay"))
+        self.assertEqual(release_check.check_prior_work([saved], 3, None, problem=99999), 0)
+
+        replay_p = os.path.join(self.d, "replay.json")
+        self.main("--recheck", saved, "--save-pending", replay_p, "--use-cache")
+        self.assertTrue(json.load(open(replay_p)).get("replay"))
+        self.assertEqual(self.main("--accept", replay_p, "--into", saved)[0], 1)
+        self.assertEqual(release_check.check_prior_work([replay_p], 3, None, problem=99999), 1)
+
+        inc = os.path.join(self.d, "incomplete.json")
+        json.dump({"tool": "prior_work", "checked_at": self.pw.now(),
+                   "query": {"problem": 99999, "catalogue": "typo"}, "sources": {"one": "ok"}}, open(inc, "w"))
+        self.assertEqual(release_check.check_prior_work([inc], 3, None, problem=99999), 1)
+        bad_list = os.path.join(self.d, "list.json")
+        write(bad_list, "[]\n")
+        self.assertEqual(release_check.check_prior_work([bad_list], 3, None, problem=99999), 1)
+        self.assertEqual(self.main("--recheck", bad_list)[0], 2)
+        with self.assertRaises(ValueError):
+            self.pw.parse_websearch("{}")
+        orig_http = self.pw.http
+        self.pw.http = lambda u, timeout=30: "<html>service unavailable</html>" if ("erdosproblems.com" in u or "teorth" in u) else orig_http(u, timeout)
+        err_saved = os.path.join(self.d, "down.json")
+        self.assertEqual(self.main("99999", "--save", err_saved)[0], 1)
+        self.assertEqual(release_check.check_prior_work([err_saved], 3, None, problem=99999), 1)
 
     def test_recheck_ignores_the_cache_by_default(self):
         """B2: a recheck inside the cache TTL must still ask the sources; --use-cache opts back in."""
@@ -1162,7 +1308,7 @@ class VerifyTemplate(unittest.TestCase):
 
 
 class InstallSkills(unittest.TestCase):
-    def test_paths_with_spaces(self):
+    def test_paths_with_spaces_and_collision_protection(self):
         d = tempfile.mkdtemp()
         try:
             for mode in ("project", "copy"):
@@ -1171,16 +1317,51 @@ class InstallSkills(unittest.TestCase):
                                    capture_output=True, text=True)
                 self.assertEqual(p.returncode, 0, p.stderr)
                 for sub in (".claude", ".agents"):
-                    self.assertTrue(os.path.isfile(os.path.join(dest, sub, "skills", "lean-gate", "SKILL.md")))
+                    for skill in ("blind-review", "check-first", "counterexample-hunt", "lean-gate",
+                                  "lemma-map", "new-pathways", "prior-work-search", "release-checklist",
+                                  "statement-check", "stop-rule", "swarm-coordinator"):
+                        self.assertTrue(os.path.isfile(os.path.join(dest, sub, "skills", skill, "SKILL.md")),
+                                        (mode, sub, skill))
                 self.assertIn("SWARM_TOOLS", p.stdout)
-            # switching from copy to project replaces the copied folder with a link, nothing nested inside
+            # switching from unmodified copy to project replaces the copied folder with a link, nothing nested inside
             dest = os.path.join(d, "a dir copy")
             p = subprocess.run(["sh", os.path.join(SCRIPTS, "install_skills.sh"), "project", dest], capture_output=True, text=True)
             self.assertEqual(p.returncode, 0, p.stderr)
             t = os.path.join(dest, ".claude", "skills", "lean-gate")
             self.assertTrue(os.path.islink(t)); self.assertFalse(os.path.lexists(os.path.join(REPO, "skills", "lean-gate", "lean-gate")))
+
+            # Foreign user skill directory must be refused by default without mutating EITHER tree
+            victim = os.path.join(d, "victim with spaces")
+            keep = os.path.join(victim, ".agents", "skills", "check-first", "KEEP")
+            os.makedirs(os.path.dirname(keep), exist_ok=True)
+            write(keep, "precious\n")
+            p = subprocess.run(["sh", os.path.join(SCRIPTS, "install_skills.sh"), "copy", victim], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+            self.assertTrue(os.path.isfile(keep))
+            self.assertFalse(os.path.exists(os.path.join(victim, ".claude", "skills", "lean-gate")))
+
+            # With --backup, the foreign directory is moved to a recoverable backup path and KEEP survives
+            p = subprocess.run(["sh", os.path.join(SCRIPTS, "install_skills.sh"), "--backup", "copy", victim], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            backups = [x for x in os.listdir(os.path.join(victim, ".agents", "skills")) if x.startswith("check-first.backup.")]
+            self.assertEqual(len(backups), 1)
+            self.assertTrue(os.path.isfile(os.path.join(victim, ".agents", "skills", backups[0], "KEEP")))
+
+            # Editing an installed copy triggers collision protection on re-install
+            write(os.path.join(victim, ".claude", "skills", "lean-gate", "LOCAL.md"), "user edit\n")
+            p = subprocess.run(["sh", os.path.join(SCRIPTS, "install_skills.sh"), "copy", victim], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         finally:
             shutil.rmtree(d)
+
+    def test_demo_fails_when_seat_runner_is_missing(self):
+        with tempfile.TemporaryDirectory() as d:
+            copy_repo = os.path.join(d, "repo")
+            shutil.copytree(REPO, copy_repo, ignore=shutil.ignore_patterns(".git", ".cache", ".lake", "runs", "__pycache__"))
+            os.unlink(os.path.join(copy_repo, "tools", "seat.py"))
+            p = subprocess.run(["sh", os.path.join(copy_repo, "scripts", "demo.sh")], capture_output=True, text=True)
+            self.assertNotEqual(p.returncode, 0, p.stdout + p.stderr)
+            self.assertIn("missing required file", p.stderr)
 
 
 class SkillFrontmatter(unittest.TestCase):

@@ -46,7 +46,7 @@ Procedure: `skills/statement-check`.
 cp swarm.example.json swarm.json
 mkdir -p research wt/prover-1
 cp templates/research/attempts.tsv research/attempts.tsv
-python3 tools/attempts.py show --file research/attempts.tsv --problem N     # read before every attempt
+python3 tools/attempts.py show --file research/attempts.tsv --problem N --all  # read before every attempt
 python3 tools/usage_guard.py guard --role try                                 # 0 ok, 1 start nothing new, 2 stop
 cp prompts/proving-seat-round.md brief.md                                     # fill in the closing line and sub-goal
 python3 tools/seat.py run --role try --name prover-1 --brief brief.md --workdir wt/prover-1 --detach
@@ -93,9 +93,10 @@ Labels are defined in `docs/method/02-verification-and-evidence.md`. Keep a resu
 ## 8. Search again before you publish
 
 ```sh
-python3 tools/prior_work.py --recheck research/prior_work/N.json          # exit 3: something new, read it
-python3 tools/prior_work.py --recheck research/prior_work/N.json --save research/prior_work/N.json --use-cache  # accept what you read
-python3 tools/release_check.py prior-work research/prior_work/N.json
+python3 tools/prior_work.py --recheck research/prior_work/N.json \
+  --save-pending research/prior_work/N-pending.json --out research/prior_work/N-recheck.md   # exit 3: read new hits
+python3 tools/prior_work.py --accept research/prior_work/N-pending.json --into research/prior_work/N.json  # promote exact reviewed file
+python3 tools/release_check.py prior-work research/prior_work/N.json --problem N
 ```
 
 ## 9. Release

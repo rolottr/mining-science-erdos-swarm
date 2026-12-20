@@ -43,10 +43,15 @@ def cmd_add(a):
 
 
 def cmd_show(a):
+    if not os.path.exists(a.file):
+        print("0 earlier attempts on %s (0 kept; %s does not exist yet)" % (a.problem, a.file))
+        return 0
     rows = read(a.file)[1:]
     mine = [r for r in rows if r[1].lstrip("#") == str(a.problem).lstrip("#")]
-    print("%d earlier attempts on %s (%d kept)" % (len(mine), a.problem, sum(r[7] == "yes" for r in mine)))
-    for r in mine[-a.last:]:
+    shown = mine if a.all else mine[-a.last:]
+    note = "" if a.all or len(mine) <= a.last else " (showing last %d; pass --all for full history)" % a.last
+    print("%d earlier attempts on %s (%d kept)%s" % (len(mine), a.problem, sum(r[7] == "yes" for r in mine), note))
+    for r in shown:
         print("- %s seat %s (%s), kept=%s: %s -> %s" % (r[0], r[2], r[3], r[7], r[4], r[6]))
     return 0
 
@@ -80,6 +85,7 @@ def main(argv=None):
     ad.add_argument("--evidence"); ad.add_argument("--date")
     sh = sp.add_parser("show"); sh.add_argument("--file", required=True); sh.add_argument("--problem", required=True)
     sh.add_argument("--last", type=int, default=20)
+    sh.add_argument("--all", action="store_true", help="show every matching attempt row instead of only the last N")
     ch = sp.add_parser("check"); ch.add_argument("--file", required=True)
     a = ap.parse_args(argv)
     return {"add": cmd_add, "show": cmd_show, "check": cmd_check}[a.cmd](a)

@@ -1,0 +1,3 @@
+id	claim	status	depends_on	route	source	changed
+L1	Replace with a testable claim, quantifiers explicit	unchecked	-	route-a	attempts.tsv:2	YYYY-MM-DDTHH:MMZ
+T	Replace with the target statement being settled	unchecked	L1	route-a	upstream	YYYY-MM-DDTHH:MMZ

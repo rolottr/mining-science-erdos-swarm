@@ -22,6 +22,8 @@ repository; memory points at them.
 
 ## Pointers
 - Attempt log: research/attempts.tsv (read with `tools/attempts.py show --file research/attempts.tsv --problem N`).
+- Lemma maps and stop rules: research/maps/ (`tools/lemma_map.py status`).
+- Bookkeeping tick: `tools/tick.py --root .`.
 - Journal: research/journal.md (one line per decision).
 - Run folders: runs/ (tools/seat.py).
 - Release checklist: skills/release-checklist.

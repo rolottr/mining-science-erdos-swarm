@@ -51,10 +51,11 @@ the Lean statement and its definitions, ask for the theorem in plain words, and 
 catalogue states it. And a statement diff against the upstream formal statement, if one exists, as a reviewer aid.
 
 **Prevent.** A kernel bridge: import the upstream declaration and prove `type_of% @Upstream.decl` from your
-theorem. `tools/lean_gate.py --theorem THM --bridge MOD:BRIDGE --bridge-target Upstream.decl` builds it, replays
-it in the kernel, audits its axioms, checks in the kernel that the bridge's type is the declaration's type, and
-checks that the bridge proof uses your theorem. Then nobody has to compare your statement with upstream's by
-reading; whether upstream's statement means what the problem means is still read by a person.
+theorem. `tools/lean_gate.py --module Pkg.Main --theorem Pkg.Main.thm --bridge MOD:BRIDGE --bridge-target Upstream.decl`
+builds it, replays it in the kernel, audits its axioms, checks in the kernel that the bridge's type is the
+declaration's type, and checks that the bridge proof uses your theorem. Then nobody has to compare your
+statement with upstream's by reading; whether upstream's statement means what the problem means is still read
+by a person.
 
 ## Self-reported proofs that do not survive review
 
@@ -122,3 +123,56 @@ more states and the seats keep trying.
 **Prevent.** If the next case is out of reach, stop enumerating and look for a mathematical reduction instead;
 progress past a blowup comes from mathematics, not from more CPU. The tractability rubric in chapter 1 scores this
 up front.
+
+## Unchecked claims used as foundations
+
+**What it looks like.** Over several rounds, proving seats accumulate dozens of intermediate lemmas and transfer
+steps across scattered notes. Later seats assume earlier claims are solid and build entire proof trees on top
+of a lemma that fails at `n = 5`.
+
+**Detect.** Inspect the dependency graph of claims: count how many premises have neither a passing small-case
+script nor a blind review (`tools/lemma_map.py status`).
+
+**Prevent.** Enforce `skills/check-first` (exact deterministic script + `--self-test` planted failure in the
+same round) and `skills/lemma-map` (`tools/lemma_map.py check-premises`). Refuse any brief that depends on an
+`unchecked`, `failed`, or `retired` premise.
+
+## Late-crossover illusions
+
+**What it looks like.** A conjectured inequality, monotonicity property, or structural pattern holds for all
+small `n <= 12` (or all random small graphs) and leads a seat to invest hours trying to prove it, only for a
+larger `n` or an extremal structured family to violate it beyond a threshold crossover.
+
+**Detect.** Test candidate claims not only on tiny exhaustive ranges, but also on adversarial/structured
+extremal families and the largest tractable `n` before committing long proving rounds.
+
+**Prevent.** Require an explicit late-crossover note in `skills/new-pathways`, treat `checked:<range>` as
+evidence rather than proof, and keep counterexample searches running beyond the small-`n` range.
+
+## Uncalibrated searchers producing silent false negatives or bogus hits
+
+**What it looks like.** A fast compiled or SAT/MILP counterexample searcher runs for hours and reports "no
+counterexample found" (or reports a bogus hit) because of an inverted inequality, off-by-one vertex index, or
+over-aggressive pruning rule.
+
+**Detect.** Run the searcher on small cases with known exact answers and on a direction-aware planted violation
+(tightening the bound or injecting a known violating object so the checker must flag it with a dedicated
+violation exit code and structured output, then passing a restored positive control).
+
+**Prevent.** Mandate a pre-run pruning review and calibration gate before any real hunt
+(`skills/counterexample-hunt`, `skills/new-pathways` Track A): exact agreement on canonical witness bytes with
+an independent reference checker (`tools/crosscheck.py`) on known small values AND passing a direction-aware
+planted violation plus restored positive control.
+
+## Naive clean-room rediscovery of known dead ends
+
+**What it looks like.** To encourage "original thinking", a prompt strips out prior literature and renames
+variables. The agent spends hours rediscovering classical methods or dead gadgets that failed decades ago
+(while still implicitly recalling surface patterns).
+
+**Detect.** Compare proposed routes against known obstructions from the literature and attempt log; notice
+when "novel" ideas reproduce known barriers under new names.
+
+**Prevent.** Use an informed **5-Line Banned-Graveyard Card** (`skills/new-pathways` Phase 1) listing the bare
+statement, exact frontier, and named dead methods with their failure witnesses, and reject any candidate
+pathway that does not explicitly explain which obstruction it bypasses and why.

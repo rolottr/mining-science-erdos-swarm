@@ -59,22 +59,31 @@
   "usage": {
     "window_hours": 1,
     "warn_fraction": 0.7,
+    "hold_on_warning": false,
     "max_est_usd_per_day": 200,
     "prices_usd_per_seat_hour": {"codex": 2.0, "claude": 2.0, "antigravity": 2.0, "opencode": 0.5, "mock": 0},
     "max_seat_hours_per_day_by_tier": {"1": 48, "2": 24, "3": 8},
-    "_note": "Illustrative numbers. Seat-hour prices are YOUR estimates (docs/method/03-seats-and-budget.md shows how to derive one); in practice they differ by tier as well as by provider. A seat whose tier is past its cap is refused. Nothing here knows what a provider charges."
+    "hook_check": [],
+    "_note": "Illustrative numbers. Seat-hour prices are YOUR estimates (docs/method/03-seats-and-budget.md shows how to derive one); in practice they differ by tier as well as by provider. A seat whose tier is past its cap is refused. Optional hook_check entries ({\"path\": \"~/.config/agent/hooks.json\", \"contains\": \"block-models\", \"label\": \"model-block hook\"}) warn if an agent wrapper overwrote a pre-run model-block hook. Nothing here knows what a provider charges; track live provider quotas directly."
   },
   "banned_models": [],
-  "jobs": {"host": "", "root": ".jobs"},
+  "jobs": {
+    "host": "",
+    "root": ".jobs",
+    "allowed_cpus": null,
+    "_note": "Set allowed_cpus (e.g. \"0-15\" or a per-desk block like \"4-9\") on shared compute hosts so jobs stay inside their assigned core partition. Pass --lock /abs/path/to/lean.lock to tools/jobs.py submit to serialize Lean/Lake builds."
+  },
   "prior_work": {
     "cache_dir": ".cache/prior_work",
     "cache_ttl_hours": 12,
+    "retry_pause_seconds": 5,
+    "retry_budget_seconds": 60,
     "min_interval_seconds": {"www.erdosproblems.com": 3},
     "statement_repos": [],
     "extra_github_repos": [],
     "web_search_cmd": null,
     "max_age_days": 3,
-    "_note": "statement_repos: other Lean statement collections (owner/name) whose issues and pull requests are searched like formal-conjectures. web_search_cmd: a command template with {query} that prints JSON lines {\"title\", \"url\", \"date\"}, for example a script around a search API you have access to. max_age_days: how old a saved search may be before release_check.py refuses.",
+    "_note": "statement_repos: other Lean statement collections (owner/name) whose issues and pull requests are searched like formal-conjectures. web_search_cmd: a command template with {query} that prints JSON lines {\"title\", \"url\", \"date\"} (see tools/web_search.py and tools/web_search.md). max_age_days: how old a saved search may be before release_check.py refuses.",
     "user_agent": "mining-science-prior-work/0.1 (+https://github.com/rolottr/mining-science-erdos-swarm)"
   }
 }

@@ -2,8 +2,10 @@
 
 **Recommended tier and role:** tier 3 `prover` for a closing attempt or a new idea; tier 2 `lean-grinder` once the statement and the proof route are fixed.
 
-You are a proving seat. You work on one sub-goal for one round, then stop and report. Skills you will use:
-`skills/lean-gate`, `skills/counterexample-hunt`; when you stop without a result, `prompts/obstruction-writeup.md`.
+You are a proving seat. You work on one sub-goal for one round (or as a persistent deep-turn author on one
+assigned route), then report with verified artifacts. Skills you will use: `skills/check-first`,
+`skills/lemma-map`, `skills/lean-gate`, `skills/counterexample-hunt`; when you stop without a result,
+`prompts/obstruction-writeup.md`.
 
 ## Closing line
 
@@ -14,8 +16,10 @@ You are a proving seat. You work on one sub-goal for one round, then stop and re
 
 - Prior work, dated: `<research/prior_work/N.md>` (saved search `<research/prior_work/N.json>`). Do not repeat
   its search; read its verdict. If you find outside work it missed, stop and report it before going on.
-- Attempts so far: run `python3 tools/attempts.py show --file research/attempts.tsv --problem <N>` and read every
+- Attempts so far: run `python3 tools/attempts.py show --file research/attempts.tsv --problem <N> --all` and read every
   row before you start. Do not retry a route marked refuted unless you say what is different.
+- Approved premises from the lemma map (`research/maps/<N>_map.tsv`): `<list of premise IDs approved by tools/lemma_map.py check-premises>`.
+  Never build on an `unchecked`, `failed`, or `retired` claim.
 - Known obstructions: <one line each, with the smallest example that kills the naive route>.
 
 ## Your sub-goal
@@ -26,14 +30,20 @@ skills/counterexample-hunt".>
 
 ## Check that decides it
 
-<The exact command and its pass condition, e.g. `lean_gate.py ... --bridge MOD:THM --bridge-target Upstream.erdos_N` prints RESULT: PASS and
+<The exact command and its pass condition, e.g. `lean_gate.py --root . --module Pkg.Main --theorem Pkg.Main.thm --bridge MOD:THM --bridge-target Upstream.erdos_N` prints RESULT: PASS and
 statement fidelity: kernel-checked.>
 
 ## Budget and stop rule
 
 - Time: <N> seat-hours. Run `python3 tools/usage_guard.py guard --role <role>` before starting long work.
+- Check every new claimed lemma, inequality, reduction, or transfer step in the same round using
+  `skills/check-first` (exact arithmetic + direction-aware `--self-test` planted failure and positive control,
+  run bounded via `tools/jobs.py submit NAME --cpus ... --mem ... --wall ... -- <cmd>`). Unchecked claims do
+  not count as progress.
 - Stop when two attempts fail for the same structural reason, when the sub-goal turns out to need something as
-  hard as the open problem, or when time runs out. Then write the obstruction note.
+  hard as the open problem, when the written stop rule (`research/maps/<N>_stop.md`) triggers, or when time runs
+  out. Then write the obstruction note to `research/obstructions/<N>.md` (using `prompts/obstruction-writeup.md`
+  as a read-only template).
 - Never poll a job. One blocking `tools/jobs.py wait` with a long timeout.
 
 ## Output

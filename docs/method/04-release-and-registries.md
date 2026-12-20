@@ -20,13 +20,21 @@ a reader can clone it, build it and cite it without the swarm's history. It cont
   trusted base written out.
 - `CITATION.cff` and a licence. Lean files that restate upstream definitions keep upstream's licence and a NOTICE.
 
-## Preliminary first, then reviewed
+## Preliminary first, or private hold while pursuing a full proof
 
-A workable rule: push a Lean result as soon as an independent statement check passes, labelled
-**preliminary**, and add the wording review in a follow-up commit. A preliminary release says which checks
-were done and which were not, in its first lines. This gets results out within hours while keeping the label
-honest. It also means readers will see corrections; make them visible (a dated "Correction" line at the top),
-never silent.
+Two release policies are supported — the lead chooses which applies to each target:
+
+- **Preliminary public release:** push a Lean result as soon as the gate and an independent statement check
+  pass, labelled **preliminary** (and `"claimed"` rather than `"proved"` until a dated cross-family blind
+  review of the pinned proof or program completes), and add the blind proof review and wording review in
+  follow-up commits. A preliminary release says which checks were done and which remain outstanding, in its
+  first lines. This gets results out within hours while keeping the label honest. Make any later corrections
+  visible (a dated "Correction" line at the top), never silent.
+- **Private hold on promising partial leads:** if publishing a partial lemma or reduction early would reveal
+  an unexplored route while a full proof is actively within reach, the lead may hold the partial result
+  private until either the full proof closes or the problem is parked. Holding a result private does **not**
+  relax verification: keep dated prior-work searches, `lemma-map` entries, cross-family blind reviews, and
+  `lean_gate.py` passes in the private workspace so the result can be released cleanly whenever cleared.
 
 ## Versions
 
@@ -39,10 +47,11 @@ never silent.
   elaborated statements read from the built environment, so changes made through `variable`, `open`,
   notation, macros or imports count. It needs `lake`; without it the check fails as "not checked".
 - **Check the pushed repository, not the working copy.** `tools/release_check.py clone URL --ref vX.Y.Z
-  --prior-work research/prior_work/N.json` clones the public tag into a fresh folder and runs its `verify.sh`.
-  Both commands first refuse a prior-work search that is stale, dated in the future, for another problem, or
-  incomplete (a source failed or was skipped, or the search was limited with `--since`); `--allow-stale REASON`
-  and `--allow-partial REASON` record an override. The saved search is a record that a search ran, not proof.
+  --prior-work research/prior_work/N.json --problem N` clones the public tag into a fresh folder and runs its
+  `verify.sh`. Both commands first refuse a prior-work search that is stale, dated in the future, for another
+  problem, produced in fixture/cache replay mode, or incomplete (a source failed or was skipped, or the search
+  was limited with `--since`); `--allow-stale REASON` and `--allow-partial REASON` record a human override. The
+  saved search is a record that a search ran, not proof.
 - **Batch minor releases.** Every release is a notification to watchers and possibly a registry update. Release
   a headline result (a new range, a new case) at once; batch minor ones (corollaries, small extensions,
   conditional criteria) into at most one release per repository per day; fixes to errors go out at once

@@ -2,9 +2,13 @@
 
 **Recommended tier and role:** the seat that stops writes it, at its own tier; a tier-1 `scribe` may tidy it.
 
-You are stopping a route. Write down why, so that no other seat repeats it. An obstruction note is a result.
+You are stopping a route or parking a problem. Write down why, so that no other seat repeats it. An obstruction
+note is a result. Use this file as a **read-only template** — never overwrite `prompts/obstruction-writeup.md`.
 
-## Write `research/<N>/obstruction_<route>.md`
+## Write `research/obstructions/<problem>.md`
+
+(For an individual retired route on an active problem, append a section to `research/obstructions/<problem>.md`
+or write `research/obstructions/<problem>_<route>.md` and link it from `research/obstructions/<problem>.md`.)
 
 ```markdown
 # Obstruction: <route> for <problem / sub-goal>

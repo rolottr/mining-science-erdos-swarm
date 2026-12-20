@@ -5,13 +5,18 @@
 You review a claimed result. You are from a different model family than its author, and you have not seen the
 author's verdict or anyone's summary. Follow `skills/blind-review`.
 
-## Inputs (pinned)
+## Inputs (common blind review packet, pinned)
 
-- Statement: `<file>` at `<commit>` (copies in your workdir, not paths into someone else's worktree).
-- Proof: `<files>`; Lean gate output: `<file>` (if Lean).
-- Definitions: `<files>`.
-- Problem text from the catalogue: `<text or link>`.
-- Prior-work table: `<file>` (dated).
+Include all seven items below as pinned copies in your workdir (never paths into someone else's worktree, and
+never include the author's verdict, summaries, prior reviews, or narrative chat history):
+
+1. **Statement & catalogue text:** `<file>` at `<commit>`, plus the catalogue problem wording.
+2. **Definitions:** `<files>`.
+3. **Proof or program source:** `<files>` at `<commit>`.
+4. **Small-case check / search record:** `skills/check-first` script and output log (or calibration + search record).
+5. **Gate / bridge or cross-check evidence:** `tools/lean_gate.py` output (if Lean) or `tools/crosscheck.py` output and shared trusted base (if computer-assisted).
+6. **Lemma-map dependency snapshot:** exact premises and earned/derived statuses from `tools/lemma_map.py status research/maps/<problem>_map.tsv`.
+7. **Dated prior-work table:** `<research/prior_work/N.md>`.
 
 ## Your task
 

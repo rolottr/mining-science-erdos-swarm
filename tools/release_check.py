@@ -292,6 +292,7 @@ def expected_sources(rec):
 
 def check_prior_work(files, max_age_days, allow_stale, at=None, allow_partial=None, problem=None):
     """Return 0 if every saved search is fresh and complete (or the gap is overridden with a reason), else 1."""
+    import prior_work
     at = at or dt.datetime.now(dt.timezone.utc)
     configured = float(swarmcfg.load()["prior_work"].get("max_age_days", 3))
     raised = max_age_days is not None and max_age_days > configured
@@ -302,30 +303,16 @@ def check_prior_work(files, max_age_days, allow_stale, at=None, allow_partial=No
         try:
             with open(f, encoding="utf-8") as fh:
                 rec = json.load(fh)
-            if rec.get("tool") != "prior_work":
-                raise ValueError("not a saved prior_work search")
-            checked = dt.datetime.strptime(rec["checked_at"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=dt.timezone.utc)
-        except (OSError, ValueError, KeyError) as e:
+        except (OSError, ValueError) as e:
             print("FAIL prior work: %s: %s (make one with tools/prior_work.py N --save FILE)" % (f, e)); rc = 1; continue
+        errors, failed, unchecked = prior_work.validate_record(
+            rec, expected_problem=problem, require_release_ready=True, allow_partial=bool(allow_partial), at=at,
+        )
+        if errors:
+            print("FAIL prior work: %s: %s" % (f, "; ".join(errors)))
+            rc = 1; continue
+        checked = prior_work.parse_utc(rec["checked_at"])
         age = (at - checked).total_seconds() / 86400
-        sources = rec.get("sources", {})
-        failed = sorted("%s (%s)" % (s, "failed" if v == "error" else v) for s, v in sources.items()
-                        if v not in ("ok", "not checked") or (v == "not checked" and s != "web search"))
-        failed += ["%s (missing from the record)" % s for s in expected_sources(rec) if s not in sources]
-        unchecked = sorted(s for s, v in sources.items() if v == "not checked")
-        if (rec.get("query") or {}).get("since"):
-            failed.append("every source (search limited to --since %s)" % rec["query"]["since"])
-        asked = str((rec.get("query") or {}).get("problem", ""))
-        if problem is not None and asked != str(problem):
-            print("FAIL prior work: %s is a search for problem %s, not %s" % (f, asked or "(none)", problem))
-            rc = 1; continue
-        if age < -0.05:
-            print("FAIL prior work: %s is dated in the future (%s); a saved search cannot be newer than now" % (f, rec["checked_at"]))
-            rc = 1; continue
-        if not any(v == "ok" for v in sources.values()):
-            print("FAIL prior work: %s: no source answered (%s); this is not a search" % (f, ", ".join(
-                "%s %s" % kv for kv in sorted(sources.items())) or "no sources"))
-            rc = 1; continue
         if failed and allow_partial:
             print("OVERRIDDEN prior work: %s: incomplete search, not checked: %s; reason given: %s" % (
                 f, ", ".join(failed), allow_partial))
@@ -338,12 +325,14 @@ def check_prior_work(files, max_age_days, allow_stale, at=None, allow_partial=No
             print("OVERRIDDEN prior work: %s is %.1f days old: limit raised from %g to %g on the command line%s" % (
                 f, age, configured, max_age_days, note))
         elif age <= max_age_days:
-            print("PASS prior work: %s checked %s (%.1f days ago, limit %g%s)" % (f, rec["checked_at"], age, max_age_days, note))
+            if not failed or allow_partial:
+                print("PASS prior work: %s checked %s (%.1f days ago, limit %g%s)" % (f, rec["checked_at"], age, max_age_days, note))
         elif allow_stale:
             print("OVERRIDDEN prior work: %s is %.1f days old (limit %g); reason given: %s" % (f, age, max_age_days, allow_stale))
         else:
-            print("FAIL prior work: %s is %.1f days old (limit %g). Run: tools/prior_work.py --recheck %s, read what is new, "
-                  "then save it with --save %s" % (f, age, max_age_days, f, f))
+            print("FAIL prior work: %s is %.1f days old (limit %g). Run: tools/prior_work.py --recheck %s "
+                  "--save-pending PENDING.json, read what is new, then promote with --accept PENDING.json --into %s"
+                  % (f, age, max_age_days, f, f))
             rc = 1
     return rc
 

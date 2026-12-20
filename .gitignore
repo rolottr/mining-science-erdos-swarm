@@ -6,7 +6,7 @@ runs/
 wt/
 brief.md
 # research/ is where a working repository keeps its records; in this toolkit it only appears when you follow the walkthrough
-research/
+/research/
 .jobs/
 .cache/
 __pycache__/

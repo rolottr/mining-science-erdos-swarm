@@ -31,15 +31,15 @@ orca orchestration worker-start --spec-file brief.md --agent <claude|codex|...> 
 orca orchestration worker-show --dispatch <dispatch>   # state, without reading the whole output
 orca orchestration worker-read --dispatch <dispatch>   # bounded output when it has finished
 orca orchestration worker-stop --dispatch <dispatch>
-orca orchestration worker-start --task <task> --retry-of <dispatch> --spec-file brief-v2.md --agent <...>   # a fresh start in the same workspace
+orca orchestration worker-start --task <task> --retry-of <dispatch> --agent <...>   # retry the existing task in the same workspace
+orca orchestration worker-start --spec-file brief-v2.md --agent <...> --worktree new-child --item <item>   # revised brief: new task referencing earlier output
 ```
 
 Conventions:
 
-- The brief is a file (`--spec-file`), kept in the run folder, so it can be read later.
+- The brief is a file (`--spec-file`), kept in the run folder, so it can be read later. Note that `--task` / `--retry-of` and `--spec-file` are mutually exclusive: use `--task <task> --retry-of <dispatch>` to retry an existing task, or start a new task with `--spec-file brief-v2.md` referencing the earlier run's output inside the brief.
 - A worker reports with one message when done; the coordinator does not poll it.
-- A stalled worker is stopped and restarted with `--retry-of` and a brief that points at its previous output,
-  rather than prompted again in place.
+- A stalled worker is stopped and either retried on the same task (`--task <task> --retry-of <dispatch>`) or replaced by a fresh task with a revised `--spec-file` that points at its previous output, rather than prompted again in place.
 - Reviewers are started with another `--agent` family and a brief that does not contain the author's verdict.
 
 Without Orca: `tools/seat.py run --role <role> --name <seat> --brief brief.md --workdir wt/<seat> --detach`, then

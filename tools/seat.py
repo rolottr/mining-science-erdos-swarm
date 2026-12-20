@@ -37,7 +37,7 @@ concurrent run per provider (lock files; a dead process frees its slot), a timeo
 output, which the usage guard reads. Exit codes: the agent's own, 2 refused by the usage guard,
 3 no free slot (without --queue), 124 timeout.
 """
-import argparse, datetime as dt, json, os, shutil, signal, subprocess, sys, time
+import argparse, datetime as dt, fcntl, json, os, shutil, signal, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import swarmcfg  # noqa: E402
@@ -100,9 +100,13 @@ def write_json(path, obj):
 
 
 def cmd_run(a, cfg):
-    seat, err = swarmcfg.resolve(cfg, a.role, a.provider, a.model, a.effort)
+    caller_model = a.model
+    caller_effort = a.effort
+    seat, err = swarmcfg.resolve(cfg, a.role, a.provider, caller_model, caller_effort)
     if err:
         print(err); return 2
+    if not seat.get("family") or seat["family"] in ("unknown",):
+        print("cannot resolve model family for seat (set role/provider family in swarm.json)"); return 2
     a.provider, a.model, a.effort = seat["provider"], seat["model"], seat["effort"]
     prov = cfg["providers"][a.provider]
     rd = runs_dir(cfg, a.runs_dir)
@@ -128,37 +132,48 @@ def cmd_run(a, cfg):
             return 2
     import usage_guard
     level, msg = usage_guard.evaluate(cfg, rd, a.provider, model=a.model, tier=seat["tier"])
-    if level >= 2:
+    if level >= 2 or (level == 1 and cfg["usage"].get("hold_on_warning")):
         print("usage guard: %s; not starting %s" % (msg, name))
         if not a.child:
             return 2
         os.makedirs(run_dir, exist_ok=True)
-        write_json(os.path.join(run_dir, "meta.json"), {"name": name, "provider": a.provider, "started": now(), "ended": now(),
-                                                        "exit": 2, "seat_seconds": 0, "refused": msg})
+        existing = read_meta(run_dir) or {}
+        ts_now = now()
+        queued_at = existing.get("queued") or ts_now
+        write_json(os.path.join(run_dir, "meta.json"), {
+            "name": name, "provider": a.provider, "family": seat["family"], "queued": queued_at, "ended": ts_now,
+            "exit": 2, "seat_seconds": 0, "refused": msg,
+            "recovery": {"state": "refused at admission", "recorded": ts_now},
+        })
         return 2
     if level == 1 and not a.child:
         print("usage guard warning: %s" % msg)
 
     if a.detach:
         os.makedirs(run_dir, exist_ok=True)
-        # a placeholder so that `wait` sees the run at once; the child replaces it
-        write_json(os.path.join(run_dir, "meta.json"), {"name": name, "provider": a.provider, "queued": now(), "pid": None})
-        argv = [sys.executable, os.path.abspath(__file__), "run", "--provider", a.provider, "--brief", os.path.abspath(a.brief),
+        # Write the initial queued placeholder BEFORE spawning; the child takes sole ownership of meta.json
+        # afterwards so a late parent write can never clobber a fast child's finished record.
+        write_json(os.path.join(run_dir, "meta.json"), {
+            "name": name, "provider": a.provider, "family": seat["family"], "queued": now(), "pid": None,
+        })
+        argv = [sys.executable, os.path.abspath(__file__), "run", "--brief", os.path.abspath(a.brief),
                 "--workdir", os.path.abspath(a.workdir), "--name", name, "--timeout", str(a.timeout), "--child", "--queue"]
-        if a.model:
-            argv += ["--model", a.model]
-        if a.effort:
-            argv += ["--effort", a.effort]
         if a.role:
             argv += ["--role", a.role]
+        else:
+            argv += ["--provider", a.provider]
+        # Forward --model / --effort ONLY when explicitly supplied by the caller so role-level family is preserved.
+        if caller_model:
+            argv += ["--model", caller_model]
+        if caller_effort:
+            argv += ["--effort", caller_effort]
         if a.review_of:
             argv += ["--review-of", a.review_of]
         if a.runs_dir:
             argv += ["--runs-dir", os.path.abspath(a.runs_dir)]
         with open(os.path.join(run_dir, "runner.log"), "a") as log:
-            child = subprocess.Popen(argv, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True,
-                                     env=dict(os.environ, SWARM_CONFIG=os.path.abspath(swarmcfg.config_path() or "")) if swarmcfg.config_path() else None)
-        write_json(os.path.join(run_dir, "meta.json"), {"name": name, "provider": a.provider, "queued": now(), "pid": child.pid})
+            subprocess.Popen(argv, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True,
+                             env=dict(os.environ, SWARM_CONFIG=os.path.abspath(swarmcfg.config_path() or "")) if swarmcfg.config_path() else None)
         print("started %s in the background; wait for it with: seat.py wait %s" % (name, name))
         return 0
 
@@ -178,11 +193,31 @@ def cmd_run(a, cfg):
                "model": a.model, "effort": a.effort, "role": a.role or "", "run_dir": run_dir, "name": name,
                "repo": os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}
         cmd = [fill(x, ctx) for x in prov["cmd"]]
-        meta = {"name": name, "provider": a.provider, "family": seat["family"], "model": ctx["model"], "effort": a.effort,
-                "role": a.role, "tier": seat["tier"], "review_of": a.review_of,
-                "workdir": ctx["workdir"], "started": now(), "pid": os.getpid(), "brief_chars": os.path.getsize(brief_file)}
-        write_json(os.path.join(run_dir, "cmd.json"), cmd)
-        write_json(os.path.join(run_dir, "meta.json"), meta)
+        # Atomic re-evaluation and reservation under an admission lock after the slot opens.
+        lock_path = os.path.join(rd, ".admission.lock")
+        lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            live_cfg = swarmcfg.load()
+            level, msg = usage_guard.evaluate(live_cfg, rd, a.provider, model=a.model, tier=seat["tier"])
+            if level >= 2 or (level == 1 and live_cfg["usage"].get("hold_on_warning")):
+                print("usage guard: %s; not starting %s" % (msg, name))
+                existing = read_meta(run_dir) or {}
+                ts_now = now()
+                queued_at = existing.get("queued") or ts_now
+                write_json(os.path.join(run_dir, "meta.json"), {
+                    "name": name, "provider": a.provider, "family": seat["family"], "queued": queued_at, "ended": ts_now,
+                    "exit": 2, "seat_seconds": 0, "refused": msg,
+                    "recovery": {"state": "refused at admission", "recorded": ts_now},
+                })
+                return 2
+            meta = {"name": name, "provider": a.provider, "family": seat["family"], "model": ctx["model"], "effort": a.effort,
+                    "role": a.role, "tier": seat["tier"], "review_of": a.review_of,
+                    "workdir": ctx["workdir"], "started": now(), "pid": os.getpid(), "brief_chars": os.path.getsize(brief_file)}
+            write_json(os.path.join(run_dir, "cmd.json"), cmd)
+            write_json(os.path.join(run_dir, "meta.json"), meta)
+        finally:
+            os.close(lock_fd)
         t0 = time.time()
         stdin = open(brief_file) if prov.get("stdin") == "brief" else subprocess.DEVNULL
         with open(os.path.join(run_dir, "stdout.log"), "w") as out:

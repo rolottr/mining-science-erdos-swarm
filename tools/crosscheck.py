@@ -8,6 +8,11 @@
 Prints the sha256 of each normalized output, PASS if they agree, and the first differences if not.
 Exit 0 agree, 1 differ, 2 one side failed to run.
 
+Scope: compares canonical output bytes only. It does not certify that the two programs are independent,
+that they covered a quantified domain, or that a "no hit" search is exhaustive. Compare canonical witness
+bytes and per-condition checks, record every shared dependency as the trusted base, and replay exhaustion
+or infeasibility certificates independently.
+
 Normalizers:
   lines    strip trailing spaces and blank lines (default)
   sorted   lines, then sorted (for unordered lists of witnesses or graphs)

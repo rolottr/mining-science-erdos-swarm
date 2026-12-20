@@ -8,8 +8,8 @@ the labels a result carries when it is published. The procedures are in `skills/
 ## The chain of trust
 
 ```text
-upstream statement  ->  your Lean statement  ->  your Lean proof  ->  axioms used  ->  what you write in prose
-      (1) fidelity          (2) proof             (3) axioms          (4) wording
+upstream statement -> your Lean statement -> check-first & lemma map -> Lean proof & axioms -> blind review -> prose
+     (1) fidelity        (2) non-vacuity      (3) earned premises        (4) kernel gate      (5) cross-family  (6) wording
 ```
 
 Each arrow can fail on its own. A kernel-checked proof of the wrong statement is worth nothing; a correct
@@ -35,7 +35,8 @@ written `:= by sorry` in formal-conjectures, so proving it means proving exactly
 bridge passes the gate (below), the Lean proof settles the upstream statement as upstream wrote it; whether
 upstream wrote what the problem means is still a question for a person (section 2). `templates/lean-upstream-bridge/`
 has the file; `examples/toy-lean/ToyErdos/UpstreamCheck.lean` is a working miniature;
-`tools/lean_gate.py --bridge MOD:THM --bridge-target Upstream.erdos_N` builds it, audits its axioms, and checks
+`tools/lean_gate.py --module Pkg.Main --theorem Pkg.Main.thm --bridge MOD:THM --bridge-target Upstream.erdos_N`
+builds it, audits its axioms, and checks
 with the kernel, by name, that the bridge theorem's type is the target theorem's type (a bridge that proves
 something else, however similar, fails). Read the source of `type_of%` in the file as a convenience for the
 author: the gate does not trust what the file's syntax expands to, only the types of the named declarations.
@@ -71,6 +72,26 @@ A faithful Lean statement can still be empty. Two checks, both done by a seat th
 The demo shows the cheapest version: seat 2 in `make demo` proves a statement with an extra hypothesis
 (`n < 0`) that no natural number satisfies. The text diff catches it in scan-only mode; with Lean installed the
 kernel bridge refuses it.
+
+## 2b. Check-first and the lemma map (before building on any claim)
+
+Most false lemmas in a multi-round proof attempt fail on small finite cases long before anyone finishes a
+review or a Lean formalisation. Two low-cost rules keep false claims from compounding:
+
+- **Check-first (`skills/check-first`):** every new claimed lemma, inequality, reduction, construction, or
+  transfer step gets a small deterministic script with exact arithmetic, explicit failure raises, and a
+  direction-aware `--self-test` mode (planted violation with dedicated exit code + structured `VIOLATION:`
+  output AND a restored positive control). Run it as a bounded job
+  (`tools/jobs.py submit NAME --cpus ... --mem ... --wall ... -- <cmd>`) in the same round. A passing check
+  never upgrades a claim to "proved" and never substitutes for independent blind review (small-`n` agreement
+  can still break at a late crossover), but it kills false claims early and gives reviewers concrete data.
+- **Lemma map (`skills/lemma-map`, `tools/lemma_map.py`):** keep one dependency table per problem
+  (`research/maps/<problem>_map.tsv`) recording each claim's earned status (`lean`, `reviewed`,
+  `checked:<range>`, `unchecked`, `failed:<case>`, `retired`) and dependencies. A claim's derived status is
+  the weakest status among itself and all transitive dependencies. Before sending a brief, run
+  `python3 tools/lemma_map.py check-premises research/maps/<problem>_map.tsv <ids...>` and refuse any brief
+  whose premises are `unchecked`, `failed`, or `retired`. Keep failed claims on the map with their smallest
+  counterexample so later seats do not propose them again.
 
 ## 3. The Lean gate
 
@@ -122,9 +143,14 @@ reader can rerun, not a replacement for reading the statement.
 ## 4. Blind review by another model family
 
 Every claimed proof, Lean or not, goes to at least one reviewer from a different model family than the
-author, who sees the statement and the proof but not the author's verdict or anyone's summary. The
+author, using the common blind review packet (`skills/blind-review`: pinned statement and definitions, proof
+or program source, `check-first` script and output, Lean gate/bridge or `crosscheck.py` evidence, lemma-map
+dependency snapshot, and dated prior-work table — never the author's verdict, summaries, or chat history). The
 reviewer's task is to break it: find a counterexample, a gap, an unproved step, a vacuous hypothesis, a
 statement mismatch. Procedure and output format: `skills/blind-review`; prompt: `prompts/blind-second-attempt.md`.
+A dated independent blind review verdict on the pinned proof or program is mandatory before any result carries
+a `"proved"` label (preliminary releases without completed proof review remain `"claimed"` / `"preliminary"`
+with the missing review named explicitly at the top).
 
 Why another family: models of one family tend to share blind spots, and when a provider's quota runs out the
 remaining reviews can silently become one family checking itself

@@ -1,0 +1,9 @@
+# Stop rule — Problem N
+
+1. **What closes what:** `<exact target declaration with full quantifier order; which answer settles upstream vs special case vs by-product>`.
+2. **What counts as progress:** Only a gap claim on `research/maps/N_map.tsv` reaching `reviewed` (completed cross-family blind review) or `lean` (`RESULT: PASS`); or a viable route's transitive remaining count below `reviewed` dropping (`tools/lemma_map.py status`); or an independently verified counterexample/witness passing `tools/crosscheck.py` on canonical witness bytes. Pending uncompleted reviews, provisional discovery candidates, reformulations, finite tables alone, empty maps, and `unchecked` claims do not count.
+3. **Line retirement:** Two consecutive rounds ending on the same named open claim, or a failed small-case check followed by one failed repair. Reopen only with one sentence stating what mechanism is different (recorded in the retirement ledger).
+4. **Checkpoints (expiry takes precedence over pending reviews or provisional candidates):**
+   - Checkpoint 1 (`YYYY-MM-DD HH:MM UTC` or `<X>` seat-hours): at least one gap claim reaches `reviewed` or a calibrated Track A search finds an independently verified witness / independently replayed exhaustion bound. Default if missed: narrow scope or drop to 1 seat.
+   - Checkpoint 2 (`YYYY-MM-DD HH:MM UTC` or `<Y>` seat-hours): viable route transitive remaining count decreases, or Track B produces an independently signed-off gap-reducing reduction. Default if missed: park with `research/obstructions/N.md`.
+5. **Immediate stops:** Outside full proof or claim found in `prior-work-search`; statement misread; cross-family blind review passes (shift seats to Lean and release prep); or `new-pathways` kill switch reached with zero verified witnesses and zero independently verified reductions.

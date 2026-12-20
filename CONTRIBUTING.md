@@ -20,6 +20,10 @@ for the Lean tests and `make lean-toy`. gitleaks for the secret scan (`brew inst
 - `make check` passes. If you changed a tool, add or update its test in `tests/`.
 - No secrets or personal data: put your own names, hosts and addresses into `.sanitize-extra.txt` (one per line;
   ignored by git) so the scan can catch them, and run `make scan-history` if you rewrote history.
+- Commit hygiene: maintainer commits on `main` use a public GitHub noreply identity (`rolottr
+  <85008132+rolottr@users.noreply.github.com>`) for both author and committer. One published historical merge
+  commit (`f9bc08b7c698799076d30fd3deb8778ef7f942dd`) carries GitHub's web-UI committer
+  `GitHub <noreply@github.com>` and is preserved intact as an inherited exception.
 - Prose is plain and specific. `scripts/lint_docs.py` rejects promotional phrases and internal status codes.
 - A new rule in the method needs a failure pattern in `docs/lessons/` that motivates it, with how to detect and
   prevent it.

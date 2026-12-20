@@ -20,6 +20,21 @@ python3 tools/lean_gate.py --root path/to/project \
   --bridge-target Upstream.erdos_N
 ```
 
+On a shared Linux compute host, run heavy Lean/Mathlib builds through `tools/jobs.py submit` with explicit
+`--cpus`, `--mem`, `--wall`, a shared absolute `--lock /abs/path/to/lean.lock` file (`flock`) enclosing the
+whole build or gate, and `LEAN_NUM_THREADS=1`:
+
+```sh
+python3 tools/jobs.py submit lean-build --cpus 0 --mem 12G --wall 3600 \
+  --lock /abs/path/to/lean.lock -- env LEAN_NUM_THREADS=1 lake build
+```
+
+Note that `lake` does not accept a `-j` option: `--lock` serializes whole builds across worktrees, `--cpus 0`
+assigns the job to one core on Linux, and `LEAN_NUM_THREADS=1` limits worker threads inside each `lean` process
+(verify process-level concurrency on your target toolchain before assuming a single-process bound). Avoid
+running heavy or parallel `lake`/`lean` builds on developer laptops or desktops (if a tiny local check is
+unavoidable, run one build at a time under a shared `--lock` with `LEAN_NUM_THREADS=1`).
+
 `--bridge-target` names the pinned upstream theorem; the gate refuses `--bridge` without it, because only
 the target check shows that the bridge theorem states the upstream problem. If the upstream file is vendored
 into the work tree instead of a pinned lake package, add `--upstream-prefix Upstream` (its module prefix).
