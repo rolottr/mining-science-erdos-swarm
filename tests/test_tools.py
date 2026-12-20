@@ -110,8 +110,11 @@ class LintDocs(unittest.TestCase):
     def test_documented_commands_carry_their_required_flags(self):
         """Every command shown in docs, skills, prompts and templates must run as written: lean_gate.py with
         --bridge needs --bridge-target, and release_check.py decls/clone need --prior-work or --allow-stale."""
-        files = subprocess.run(["git", "-C", REPO, "ls-files", "*.md", "*.sh", "*.yml", "*.yaml", "Makefile"],
-                               stdout=subprocess.PIPE, text=True).stdout.split()
+        p = subprocess.run(["git", "-C", REPO, "ls-files", "-z", "*.md", "*.sh", "*.yml", "*.yaml", "Makefile"],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 0, p.stderr.decode("utf-8", "replace"))
+        files = [f.decode("utf-8", "surrogateescape") for f in p.stdout.split(b"\x00") if f]
+        self.assertGreater(len(files), 20, "git ls-files returned unexpectedly few files")
         bad = []
         for rel in files:
             with open(os.path.join(REPO, rel), encoding="utf-8") as fh:

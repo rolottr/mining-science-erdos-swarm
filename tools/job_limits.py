@@ -10,6 +10,7 @@ import ctypes
 import errno
 import fcntl
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -204,9 +205,9 @@ def service(d, cfg):
     try:
         remaining_wall = None
         if deadline is not None:
-            remaining_wall = max(1, int(deadline - time.monotonic()))
             if time.monotonic() >= deadline:
                 return 124, "killed:wall"
+            remaining_wall = max(1, math.ceil(deadline - time.monotonic()))
         unit = "job-" + uuid.uuid4().hex + ".service"
         props = ["KillMode=control-group", "TimeoutStopSec=1s", "NoNewPrivileges=yes"]
         if cfg["mem"]:
@@ -291,7 +292,7 @@ def fallback(d, cfg):
             if cfg["mem"]:
                 cmd = ["prlimit", "--as=%d" % cfg["mem"], "--"] + cmd
             if deadline is not None:
-                rem = max(1, int(deadline - time.monotonic()))
+                rem = max(1, math.ceil(deadline - time.monotonic()))
                 cmd = ["timeout", "--kill-after=1", str(rem)] + cmd
         token = uuid.uuid4().hex
         proc = subprocess.Popen(cmd, start_new_session=True, env=dict(os.environ, JOB_TOKEN=token))
@@ -306,7 +307,7 @@ def fallback(d, cfg):
             if reason:
                 break
             time.sleep(.1)
-        if linux and deadline is not None and proc.returncode in (124, 137) and time.monotonic() >= deadline:
+        if linux and reason is None and deadline is not None and proc.returncode in (124, 137) and time.monotonic() >= deadline - 0.25:
             reason = "killed:wall"
         for sig in (signal.SIGTERM, signal.SIGKILL):
             members = descendants("JOB_TOKEN=" + token)
