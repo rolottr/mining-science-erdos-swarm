@@ -119,6 +119,13 @@ sed 's/^/  /' "$work/usage-rep.out"
 sed 's/^/  guard: /' "$work/usage-guard.out"
 grep -q '^ok:' "$work/usage-guard.out" || fail "usage_guard did not report ok"
 
+echo; echo "== Gate-0 packet audit (examples/gate0-packet) and efficiency summary"
+"$py" "$repo/tools/packet_gate.py" check --packet-dir "$repo/examples/gate0-packet" --require-fuzz > "$work/gate0.out" 2>&1 || fail "packet_gate check failed on examples/gate0-packet"
+sed 's/^/  /' "$work/gate0.out"
+"$py" "$repo/tools/efficiency.py" --attempts "$log" --seats-dir "$work/runs" > "$work/eff.out" 2>&1 || fail "efficiency.py failed on demo log"
+sed 's/^/  /' "$work/eff.out"
+grep -q 'stage column missing' "$work/eff.out" || fail "efficiency.py did not report missing stage caveat on 9-col demo log"
+
 echo
 if [ "$full" = 0 ]; then
   echo "Demo finished in scan-only mode. Seat 2's vacuous statement was caught by the textual statement diff;"

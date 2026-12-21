@@ -1,0 +1,25 @@
+{
+  "exit_code": 0,
+  "fuzz_checks": [
+    {
+      "name": "large-asymptotic-regime",
+      "regime": "N in [100, 10000], fixed moduli",
+      "status": "pass"
+    },
+    {
+      "name": "non-integer-boundary",
+      "regime": "k + 0.5 and k + 0.99 floor edges",
+      "status": "pass"
+    }
+  ],
+  "mem_limit": "2G",
+  "script": "verify.py",
+  "script_sha256": "8ca7166aad9bbb12672cab8011b29f63bdf83fe400ea1b20e7437562e9e151c6",
+  "status": "pass",
+  "stdout_bytes": 169,
+  "stdout_sha256": "1c7e5b9c25fab33b57d51715206fc01085f9c5104933271344f8cdbe09635c4d",
+  "stdout_tail": "margin=0.125000 > limit=0.100000\nfuzz large-asymptotic-regime: pass (N in [100, 10000], fixed moduli)\nfuzz non-integer-boundary: pass (k + 0.5 and k + 0.99 floor edges)\n",
+  "stdout_truncated": false,
+  "timeout_seconds": 10.0,
+  "wall_seconds": 0.084
+}

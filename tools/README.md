@@ -9,9 +9,11 @@ GitHub checks in `prior_work.py` require an authenticated GitHub CLI (`gh auth s
 
 | Tool | Replaces | Typical call | Exit codes |
 |---|---|---|---|
-| `prior_work.py` | a long manual literature search that misses recent GitHub, tracker (`erdosproblemaday.com`), registry and preprint work | `prior_work.py N --title "key words" --save research/prior_work/N.json`; before release `prior_work.py --recheck research/prior_work/N.json --save-pending pending.json --out recheck.md` then `prior_work.py --accept pending.json --into research/prior_work/N.json`; on a schedule `prior_work.py --watch research/targets.txt --report-dir research/prior_work/watch` | 0 done, 1 a source failed, 2 usage, 3 new or changed hits (recheck, watch) |
+| `prior_work.py` | a long manual literature search that misses recent GitHub, default-branch audits & paginated live open PRs (title/body/branch/file-path matches) on `BoltonBailey/formal-conjectures-ai-review` and `extra_pr_repos`, indexed issues/PRs on `formal-conjectures`, tracker (`erdosproblemaday.com`), registry and preprint work | `prior_work.py N --title "key words" --save research/prior_work/N.json`; before release `prior_work.py --recheck research/prior_work/N.json --save-pending pending.json --out recheck.md` then `prior_work.py --accept pending.json --into research/prior_work/N.json`; on a schedule `prior_work.py --watch research/targets.txt --report-dir research/prior_work/watch` | 0 done, 1 a source failed, 2 usage, 3 new or changed hits (recheck, watch) |
 | `web_search.py` | ad-hoc web scraping hooks for `prior_work.web_search_cmd` | `web_search.py "Euler formula polyhedra"` or `--replay saved.html ...` (see `tools/web_search.md`) | 0 ok, 1 final error, 3 transient error |
 | `lemma_map.py` | tracking claim dependencies and weakest-premise status by eye | `lemma_map.py validate research/maps/N_map.tsv`; `lemma_map.py status ...`; `lemma_map.py check-premises [--require-reviewed] ... L1 L2` | 0 ok, 1 validation/premise error, 2 usage |
+| `packet_gate.py` | sending unexecuted scripts, stale stdout transcripts, vacuous/toy self-tests, or drifted manuscript constants into blind reviews | `packet_gate.py run --script verify.py --out gate0_receipt.json --timeout 10 --mem 2G`; `packet_gate.py check --packet-dir DIR`; `packet_gate.py sync-constants --constants constants.json --doc proof.md --apply`; `packet_gate.py --self-test` | 0 pass, 1 check failure / drift, 2 usage |
+| `efficiency.py` | measuring seat-hours, kept rate, structured rework, premature-Lean ratio, and before/after rollout deltas | `efficiency.py --attempts research/attempts.tsv [--seats-dir runs/] [--compare-split YYYY-MM-DD] [--lenient]`; `efficiency.py --self-test` | 0 ok, 1 input/self-test error, 2 usage |
 | `seat.py` | hand-started agent processes, lost outputs, too many parallel seats, the wrong model for the job | `seat.py run --role lean-grinder --brief brief.md --workdir wt/ --detach` then one `seat.py wait NAME`; `seat.py roles`; `--review-of RUN` for the cross-family rule | agent's own; 2 refused (guard, tier cap, placeholder model, same-family review); 3 no slot; 124 timeout |
 | `usage_guard.py` | nobody watching budgets or overwritten model-block hooks | `usage_guard.py guard --role prover` before starting work (per-provider limits, per-tier caps, strict UTC timestamps, optional `hook_check`) | 0 ok, 1 warn, 2 stop |
 | `tick.py` | coordinator model turns spent on routine seat, attempt, map, and guard bookkeeping | `tick.py --root . --stale-hours 6 [--json] [--out tick.json]` | 0 clean, 1 flags/holds to review, 2 usage |
@@ -21,7 +23,7 @@ GitHub checks in `prior_work.py` require an authenticated GitHub CLI (`gh auth s
 | `palomar_check.py` | hand-checking Lean `module` headers, `Challenge`/`Solution` statement & restated-def identity, `formalization.yaml` contract, and comment-safe `*_thm` renames | `palomar_check.py check --root .`; `palomar_check.py check --self-test`; `palomar_check.py rename --root . --from OLD --to NEW --apply` | 0 pass, 1 findings / 0 matches, 2 usage |
 | `crosscheck.py` | reading two programs' outputs side by side | `crosscheck.py --a './count_a 11' --b './count_b 11' --normalize sorted` | 0 agree, 1 differ (or both empty, unless --allow-empty), 2 a side failed |
 | `release_check.py` | release-day checks by hand: stale prior-work searches, before/after declaration dumps, public-clone checks | `release_check.py prior-work research/prior_work/N.json --problem N`; `release_check.py decls --old v1.2.0 --prior-work FILE --problem N`; `release_check.py clone URL --ref v1.3.0 --prior-work FILE --problem N` | 0 pass, 1 fail, 2 usage |
-| `attempts.py` | an attempt log nobody read | `attempts.py show --file research/attempts.tsv --problem N --all` before every attempt | 0, 1 on invalid rows |
+| `attempts.py` | an attempt log nobody read | `attempts.py show --file research/attempts.tsv --problem N --all`; `attempts.py add ... [--stage proving|review|lean|prior-work|statement-check] [--route R1] [--outcome ...] [--duration-sec N]` | 0, 1 on invalid rows, 2 usage |
 
 ### Internal helper modules and Lean scripts (not standalone CLIs)
 
@@ -70,9 +72,11 @@ Passing `--mem` or `--wall` enables the shared supervisor in `tools/job_limits.p
    the gate also prints `statement fidelity: kernel-checked`; without one, fidelity is text-checked at best.
 5. Search before you prove, and search again before you publish (`tools/prior_work.py --save`, then
    `--recheck SAVED.json --save-pending PENDING.json --out REVIEW.md` followed by
-   `--accept PENDING.json --into SAVED.json` before release). Transient failures retry once within a bounded
-   retry budget; plain searches reuse same-UTC-day successful source results (never reused for `--save`,
-   `--recheck`, `--watch`, or `--refresh`, and fresh fetches invalidate superseded day-cache entries).
+   `--accept PENDING.json --into SAVED.json` before release). After upgrading `prior_work.py`, regenerate every
+   saved search with `--recheck --save-pending` then `--accept` so newly added sources are populated. Transient
+   failures retry once within a bounded retry budget; plain searches reuse same-UTC-day successful source
+   results (never reused for `--save`, `--recheck`, `--watch`, or `--refresh`, and fresh fetches invalidate
+   superseded day-cache entries).
 6. Before a release, `release_check.py prior-work FILE --problem N` passes on a fresh non-replay saved search,
    `release_check.py decls --old TAG --prior-work FILE --problem N` passes against the last published tag, and
    `release_check.py clone URL --ref TAG --prior-work FILE --problem N` passes on the pushed repository.
@@ -97,6 +101,18 @@ Passing `--mem` or `--wall` enables the shared supervisor in `tools/job_limits.p
 - `palomar_check.py` is an offline static preflight only: it does not run Lean kernel elaboration, `leanchecker`,
   `lake comparator`, or second-kernel replay (`con-ron`/`nanoda`). Run `tools/lean_gate.py` and `lake comparator`
   for kernel verification.
+- `packet_gate.py` is a deterministic Gate-0 hygiene auditor only: `run` executes a lightweight verifier under
+  bounded `--timeout` / `--mem` limits and writes `gate0_receipt.json` (`script`, `script_sha256`, `exit_code`,
+  `status`, `wall_seconds`, `stdout_sha256`); `check --packet-dir DIR` requires a receipt whenever verifier
+  scripts exist (unless `--allow-no-receipt`), checks single-line `<!-- const:NAME -->VALUE<!-- /const -->`
+  markers (outside Markdown fenced code blocks) against `constants.json` (example: `examples/gate0-packet/`),
+  runs anti-theater AST checks, and checks `fuzz_checks` manifest shape. It explicitly does not check
+  mathematical validity, Lean kernel elaboration, independent re-execution of externally written receipts, or
+  fuzz regime coverage beyond manifest shape.
+- `efficiency.py` summarizes logged attempts (mapping columns by header name across canonical 9/13-column logs
+  and 8-column `lane`/`kept_or_reverted` logs) and/or `--seats-dir` `meta.json` telemetry (deduplicating seat
+  hours once per seat). Structured rework and premature-Lean KPIs are computed only when an explicit `stage`
+  column is present (reported as `n/a` otherwise), and unlogged ad-hoc work is not measured.
 - `crosscheck.py` compares canonical output bytes only. It cannot prove that the two programs are independent,
   that they checked the stated quantified domain, or that an exhaustion claim holds. Two programs that share a
   generator, solver, or idea can agree and both be wrong: compare canonical witness bytes and per-condition

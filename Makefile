@@ -8,6 +8,9 @@ check: test scan lint
 
 test:
 	$(PY) -W ignore::ResourceWarning -m unittest discover -s tests -v
+	$(PY) tools/packet_gate.py --self-test
+	$(PY) tools/packet_gate.py check --packet-dir examples/gate0-packet --require-fuzz
+	$(PY) tools/efficiency.py --self-test
 
 scan:
 	$(PY) scripts/sanitize_scan.py

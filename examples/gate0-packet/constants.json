@@ -1,0 +1,8 @@
+{
+  "constants": {
+    "limit": "0.100",
+    "margin": "0.125"
+  },
+  "script": "verify.py",
+  "script_sha256": "8ca7166aad9bbb12672cab8011b29f63bdf83fe400ea1b20e7437562e9e151c6"
+}

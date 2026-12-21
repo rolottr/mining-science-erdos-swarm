@@ -17,7 +17,7 @@ cap agent seats, gate Lean proofs in the kernel, enforce cross-family review and
 
 | Path | What |
 |---|---|
-| `tools/` | standard-library Python 3.9+ tools: public CLIs (`prior_work.py`, `web_search.py`, `lemma_map.py`, `seat.py`, `usage_guard.py`, `tick.py`, `jobs.py`, `host_health.py`, `lean_gate.py`, `palomar_check.py`, `crosscheck.py`, `release_check.py`, `attempts.py`) and internal helpers (`job_limits.py`, `leanlex.py`, `swarmcfg.py`); `tools/lean/` holds the Lean scripts ([tools/README.md](tools/README.md)) |
+| `tools/` | standard-library Python 3.9+ tools: public CLIs (`prior_work.py`, `web_search.py`, `lemma_map.py`, `packet_gate.py`, `efficiency.py`, `seat.py`, `usage_guard.py`, `tick.py`, `jobs.py`, `host_health.py`, `lean_gate.py`, `palomar_check.py`, `crosscheck.py`, `release_check.py`, `attempts.py`) and internal helpers (`job_limits.py`, `leanlex.py`, `swarmcfg.py`); `tools/lean/` holds the Lean scripts ([tools/README.md](tools/README.md)) |
 | `skills/` | 12 operational procedures in the open SKILL.md format, the single source of truth ([skills/README.md](skills/README.md)) |
 | `prompts/` | seat briefs (including `new-pathways-session.md`), and what makes a brief weak or strong |
 | `docs/method/` | the method, four chapters (CC BY 4.0) |
@@ -103,11 +103,19 @@ For problem `N` (commands from the root of this clone; prefix paths as above whe
    `python3 tools/seat.py run --role prover --name p1 --brief brief.md --workdir wt/p1 --detach` and one
    `python3 tools/seat.py wait p1`. Log every attempt: `python3 tools/attempts.py add --file research/attempts.tsv ...`.
    Briefs: [`prompts/`](prompts/README.md). Skills: [`check-first`](skills/check-first/SKILL.md), [`swarm-coordinator`](skills/swarm-coordinator/SKILL.md).
-5. **Lean gate (serialized on compute hosts).** `python3 tools/lean_gate.py --root . --module Pkg.Main --theorem Pkg.main_theorem --bridge Pkg.UpstreamCheck:Pkg.UpstreamCheck.matches_upstream --bridge-target Upstream.erdos_N`.
+5. **Gate 0 pre-review audit, architecture-freeze, and Lean gate (serialized on compute hosts).** Authors execute
+   lightweight deterministic checks (`<= 10 s`, 1 core, `<= 2 GB` RAM) via
+   `python3 tools/packet_gate.py run --script verify.py --out gate0_receipt.json --timeout 10 --mem 2G` and pass
+   `python3 tools/packet_gate.py check --packet-dir <dir>` (example layout: `examples/gate0-packet/`) before
+   freezing a packet for blind review. Wait until Gate 0 and one fast-fail cross-family review clear before
+   launching multi-seat Lean formalization (early `statement-check` bridges remain exempt):
+   `python3 tools/lean_gate.py --root . --module Pkg.Main --theorem Pkg.main_theorem --bridge Pkg.UpstreamCheck:Pkg.UpstreamCheck.matches_upstream --bridge-target Upstream.erdos_N`.
    Serialize heavy Lean/Mathlib builds on a dedicated Linux compute host with a shared absolute
    `--lock /abs/path/to/lean.lock`, a single allowed CPU (`--cpus 0`), and `LEAN_NUM_THREADS=1` (never run
    parallel Lean builds on laptops/desktops). Only `RESULT: PASS` with
-   `statement fidelity: kernel-checked` counts. Skill: [`lean-gate`](skills/lean-gate/SKILL.md).
+   `statement fidelity: kernel-checked` counts. Track seat-hours, kept rate, and (when `--stage` is logged via
+   `tools/attempts.py add`) rework and premature-Lean gains with `python3 tools/efficiency.py`.
+   Skill: [`lean-gate`](skills/lean-gate/SKILL.md).
 6. **Cross-family review, blind.** `mkdir -p wt/r1`, then `python3 tools/seat.py run --role reviewer --name r1 --brief review.md --workdir wt/r1 --review-of p1`
    (refused if the reviewer's family is the author's). Give the reviewer the common blind review packet (statement,
    definitions, proof/source, `check-first` script and output, Lean gate/bridge evidence, `lemma-map` premises,

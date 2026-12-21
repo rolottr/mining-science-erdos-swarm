@@ -12,10 +12,14 @@ description: 'The single procedure for finding outside work on a catalogued open
 **Recommended tier and role:** tier 0 for the search, the recheck and the watch (`tools/prior_work.py`); tier 1 `prior-work` to read the hits and record the verdict; escalate to tier 2 when a hit may overlap the target and needs careful reading.
 
 Solutions and partial results appear first in places that official lists reflect days or weeks later: GitHub
-repositories, draft pull requests on Lean statement collections, registry entries, `erdosproblemaday.com`
-(a live tracker of AI-assisted attempts and published reader submissions, especially useful since
-`erdosproblems.com` froze problem comments and blocks automated AI agents), Zenodo deposits, preprints,
-and blog posts. Search before you prove, and search again before you publish.
+repositories, **open pull requests (not only default branches)** on upstream formalization repositories
+(`google-deepmind/formal-conjectures`) and public AI-audit/review repositories
+(`BoltonBailey/formal-conjectures-ai-review`, both default-branch `audits/...` files and open PRs), registry
+entries, `erdosproblemaday.com` (a live tracker of AI-assisted attempts, working reports, and same-day published
+reader submissions, especially useful since `erdosproblems.com` froze problem comments and blocks automated AI
+agents), Zenodo deposits, preprints, and blog posts. Bulk audits or informal disproof sketches can sit in an
+open PR for days before merging, so every pre-work and release-day search MUST inspect open pull requests before
+using "first", "new", or other novelty wording. Search before you prove, and search again before you publish.
 
 ## When (three moments, all required)
 
@@ -52,8 +56,13 @@ For targets active for weeks, add them to a targets file and run `--watch` on a 
 
    Sources: the problem page (read only), the community database, `erdosproblemaday.com/problem/N` (database
    status badge including computable/falsifiable tags, notices, working reports, full write-ups and published
-   reader submissions with verdicts), the formal statement file, open, merged and
-   closed pull requests and issues on formal-conjectures and on every repository in `prior_work.statement_repos`,
+   reader submissions with verdicts), the formal statement file, indexed open, merged and
+   closed pull requests and issues (`search/issues`, up to 3 pages of 100) on formal-conjectures and on every
+   repository in `prior_work.statement_repos`, default-branch audits
+   (`audits/FormalConjectures/ErdosProblems/<N>/`, configurable via `prior_work.audit_dirs`) plus paginated live
+   open pull requests (matching title, body, branch, bulk problem ranges, and changed file paths for batch PRs)
+   and PR/issue history on `BoltonBailey/formal-conjectures-ai-review` (and any additional repositories
+   configured in `prior_work.extra_pr_repos`),
    GitHub repository and code search (by number and by title words), the Palomar registry search API, arXiv,
    Zenodo, OEIS (sequences given with `--oeis`, and any that mention the problem; the problem page row lists OEIS
    ids it shows), and a web search hook if `prior_work.web_search_cmd` is set (see `tools/web_search.py` and
@@ -73,11 +82,16 @@ For targets active for weeks, add them to a targets file and run `--watch` on a 
    own words, and how it relates to the target (same statement, weaker, stronger, different variant, unrelated).
    Do not judge whether it is correct.
 
-3. **Search what the script does not cover**, by hand, within the time box: the references and "cited by" lists
-   of the main papers your packet cites (recent deposits often appear only via citing lists), the leading digits
-   of any numerical bound being claimed, `erdosproblemaday.com/submissions` (for recent reader submissions across
-   problems and related numbers), the problem's discussion thread if the site has one (read only), and the names
-   of people known to work on it.
+3. **Search what the script does not cover**, by hand, within the time box:
+   - **open pull request diffs on `formal-conjectures` itself** (where `tools/prior_work.py` queries indexed
+     `search/issues` rather than enumerating all open PR diffs) and any truncated or file-capped PR listings
+     reported by `tools/prior_work.py` on `BoltonBailey/formal-conjectures-ai-review` or `extra_pr_repos`;
+   - existing **sorry-free Lean formalizations on GitHub** of major external theorems your route plans to cite
+     (which can both provide verified bridges and reveal typos or scaling bugs in unrefereed preprint monographs);
+   - the references and "cited by" lists of the main papers your packet cites (recent deposits often appear only
+     via citing lists), the leading digits of any numerical bound being claimed, `erdosproblemaday.com/submissions`
+     (for recent and same-day reader submissions and working reports across problems and related numbers), the
+     problem's discussion thread if the site has one (read only), and the names of people known to work on it.
 
 4. **Record a verdict** under the script's table in `research/prior_work/N.md`:
 

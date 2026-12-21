@@ -27,13 +27,18 @@ description: 'Search for counterexamples or finite certificates with programs on
    python3 tools/jobs.py wait hunt-11 --timeout 36600      # one blocking call
    ```
 
-   Estimate the size first: count the objects at n − 1 and n − 2 and extrapolate. If the next order needs more
-   than a day of the machine, stop and look for a reduction instead (see `skills/new-pathways`).
+   Estimate the size first: count the objects at n − 1 and n − 2 and extrapolate. Before launching multi-hour
+   compute for a bounded numerical gap `[A, B]` or large search, spend ~10 minutes minimizing the algebraic
+   covering modulus / residue-class count and running a 1-minute calibrated benchmark (and build any Lean
+   structural reduction in parallel while the certificate runs). If the next order still needs more than a day
+   of the machine, stop and look for a reduction instead (see `skills/new-pathways`).
 5. **Classify the outcome honestly** into exactly one of three states:
    - **Verified witness:** a hit re-verified on canonical witness bytes by a second, simpler, independent program checking every quantifier condition directly before anyone believes it.
    - **Exhausted stated domain:** the entire stated finite domain completed without timeout AND the exhaustion/infeasibility claim is backed by an independently replayed certificate (independent exhaustive enumeration, DRAT/LRAT, or exact rational dual certificate — a solver status or heuristic search alone is not an exhaustion proof). Only this state justifies an exclusion bound; record program, commit, duration, pruning rules, and certificate replay.
    - **Inconclusive / timeout:** heuristic search, partial coverage, or wall-time expiry. Never report an inconclusive "no hit" as an exclusion bound.
-6. **Two independent programs and honest `crosscheck.py` scope** for anything published as computer-assisted: write a second independent program (ideally another model family), compare canonical witness bytes and per-condition outputs with `tools/crosscheck.py` on every case both cover, and remember that `crosscheck.py` compares output bytes only — it does not prove independence or domain coverage. Write down every shared dependency (generator, reduction, tables, solver) as the trusted base.
+6. **Self-certifying certificates, two independent programs, and honest `crosscheck.py` scope** for anything published as computer-assisted:
+   - Prefer **deterministic, witness-backed certificates** (for example deterministic primality proofs such as Proth/Pocklington witnesses rather than probabilistic tests, or checkable DRAT/exact-rational proof objects) over black-box scans, paired with **independent-language checkpoint replays** (such as a short pure-Python verifier checking sampled and boundary witnesses) and **segment SHA-256 replay proofs** so external referees can spot-check any slice in seconds.
+   - Write a second independent program (ideally another model family), compare canonical witness bytes and per-condition outputs with `tools/crosscheck.py` on every case both cover, and remember that `crosscheck.py` compares output bytes only — it does not prove independence or domain coverage. Write down every shared dependency (generator, reduction, tables, solver) as the trusted base.
 
 ## Output
 

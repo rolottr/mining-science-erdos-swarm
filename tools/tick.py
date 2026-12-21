@@ -105,12 +105,13 @@ def inspect_attempts(root):
     except OSError as exc:
         return {"present": True, "rows": 0}, ["attempts.tsv unreadable: %s" % exc]
     flags = []
-    if not rows or rows[0] != attempts_mod.COLS:
-        flags.append("attempts.tsv: bad header (expected %s)" % "\t".join(attempts_mod.COLS))
+    if not rows or len(rows[0]) < len(attempts_mod.COLS) or rows[0][:len(attempts_mod.COLS)] != attempts_mod.COLS:
+        flags.append("attempts.tsv: bad header (expected prefix %s)" % "\t".join(attempts_mod.COLS))
         return {"present": True, "rows": max(len(rows) - 1, 0)}, flags
+    expected_len = len(rows[0])
     for i, r in enumerate(rows[1:], 2):
-        if len(r) != len(attempts_mod.COLS):
-            flags.append("attempts.tsv:%d expected %d columns, got %d" % (i, len(attempts_mod.COLS), len(r)))
+        if len(r) < len(attempts_mod.COLS) or len(r) != expected_len:
+            flags.append("attempts.tsv:%d expected %d columns, got %d" % (i, expected_len, len(r)))
             continue
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", r[0]):
             flags.append("attempts.tsv:%d date %r is not YYYY-MM-DD" % (i, r[0]))

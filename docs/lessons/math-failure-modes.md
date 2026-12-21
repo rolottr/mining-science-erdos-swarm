@@ -197,3 +197,55 @@ source text before treating the step as established.
 
 **Prevent.** Make source-text verification of every cited external theorem an explicit step of blind review
 (`skills/blind-review`) before calling a proof complete.
+
+## Unaudited intermediate lemmas from unrefereed preprints
+
+**What it looks like.** A proof plugs in an intermediate explicit inequality or numerical table from an
+unrefereed arXiv preprint monograph as a black-box dependency, inheriting a draft typo, sign flip, or scaling bug
+that makes the bridge unsound or causes external reviewers to downgrade the result to conditional.
+
+**Detect.** Inspect every external dependency's publication status and check GitHub for existing sorry-free Lean
+formalizations of major external theorems (which often document and repair draft defects in preprint monographs).
+
+**Prevent.** Never treat an unrefereed preprint's intermediate explicit inequalities as black-box gospel: audit
+every cited intermediate lemma directly during `skills/blind-review`, search for existing sorry-free Lean
+formalizations (`skills/prior-work-search`), and prefer routes that invoke only the universally accepted,
+refereed headline theorem.
+
+## Fixed-modulus asymptotic blowup in uniform bounds
+
+**What it looks like.** An analytic or combinatorial inequality claimed to hold uniformly over all parameters
+passes finite checks near the base threshold, yet diverges when a large asymptotic parameter (such as `N` or a
+height parameter) grows while a resonant modulus stays fixed.
+
+**Detect.** Sweep every claimed uniform inequality across several orders of magnitude of the asymptotic
+parameter while pinning small and resonant moduli, before requesting blind review.
+
+**Prevent.** Include asymptotic and fixed-modulus stress-fuzz probes in `skills/check-first` and record passing
+regimes under `fuzz_checks` in `gate0_receipt.json` (`tools/packet_gate.py` checks manifest shape).
+
+## Non-integer floor and ceiling edge failures
+
+**What it looks like.** A prose inequality or case partition assumes an expression behaves like an integer
+(for example substituting a continuous bound into a factorial or splitting a range at a non-integer endpoint),
+failing at fractional edges such as `k + 0.5` or `k + 0.99` or dropping an odd singleton term near a floor
+boundary.
+
+**Detect.** Fuzz every stated inequality and range partition over non-integer boundary values (`k + 0.5`,
+`k + 0.99`) and odd/even corner cases in Python.
+
+**Prevent.** Mandate non-integer floor/ceiling edge fuzzing and step-function probes for 1D functional
+inequalities in `skills/check-first` before freezing a proof packet.
+
+## Scaling-factor double-multiplication in integer-scaled verifiers
+
+**What it looks like.** An exact integer-scaled outward-interval verifier accidentally multiplies or divides by
+the integer scale factor twice, silently comparing a tiny value (off by orders of magnitude) against a threshold
+and printing `PASS` without anyone noticing.
+
+**Detect.** Print human-readable floating-point approximations beside every integer-scaled bound and compare
+them against the manuscript's constants; `tools/packet_gate.py lint-verifier` warns when a `SCALE`-multiplied
+or divided verifier prints zero formatted numerical values.
+
+**Prevent.** Require differential float-vs-interval cross-checking and code-generated manuscript constants
+(`tools/packet_gate.py sync-constants` / `check-constants`) in `skills/check-first`.

@@ -169,11 +169,17 @@ numbers against the published source.
 
 ## 5. Computer-assisted results and the trusted base
 
-Some results rest on programs (exhaustive enumeration, LP certificates). Two rules:
+Some results rest on programs (exhaustive enumeration, LP certificates, bounded-gap computational ladders). Three rules:
 
-1. **Two independent programs**, written separately, ideally by different model families, compared with
+1. **Self-certifying deterministic certificates over black-box scans.** Prefer deterministic, witness-backed
+   certificates (such as deterministic primality certificates like Proth/Pocklington witnesses rather than
+   probabilistic tests, or checkable DRAT/exact-rational proof objects) paired with **independent-language
+   checkpoint replays** (for example a short pure-Python verifier checking sampled and boundary witnesses) and
+   **segment SHA-256 replay proofs** so external referees can spot-check any slice in seconds (`skills/check-first`,
+   `skills/counterexample-hunt`).
+2. **Two independent programs**, written separately, ideally by different model families, compared with
    `tools/crosscheck.py` on every case where both run.
-2. **Write down what they share.** Two programs that both use the same graph generator, the same
+3. **Write down what they share.** Two programs that both use the same graph generator, the same
    reduction from the paper, the same isomorphism-transfer argument, or the same unverified table of bounds
    are not independent on those points: if the shared part is wrong, both are wrong together. List the shared
    parts in the result's README and, if you keep a results list, under `trusted_base`

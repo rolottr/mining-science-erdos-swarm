@@ -24,13 +24,23 @@ A prose argument can look plausible for hours before a reviewer catches an error
 1. **State the claim so a program can test it.** Write the full quantifier order explicitly (e.g., `∀n ≤ 9, ...` vs `∃x, ...`), name all parameters, fix the exact domain tested, and state what a positive run and a negative run each settle (for example, holding for `m ≤ 14` is finite evidence only, whereas a verified witness for a universal claim refutes it). If no finite instance exists, state why in one line and test the nearest finite consequence.
 2. **Write the check** (following `skills/counterexample-hunt` hygiene):
    - exact integer or rational arithmetic, never floating point for pass/fail decisions;
-   - explicit failure checks (`if not ok: raise SystemExit(...)`), never bare `assert` (which `python -O` removes);
+   - **differential float-vs-interval cross-checking:** alongside exact integer-scaled bounds, print human-readable floating-point values and margins so scaling-factor errors jump out immediately;
+   - explicit failure checks (`if not ok: raise SystemExit(...)`), never bare `assert` (which `python -O` removes) and never literal-only checks;
+   - **single-source-of-truth constants:** emit manuscript numeric constants from the verifier (`constants.json`) and bind them into prose via `tools/packet_gate.py sync-constants` and `check-constants` (marker and manifest format in `tools/README.md`) instead of hand-transcribing numbers;
+   - **self-certifying deterministic certificates:** for computational bridges, emit deterministic witness-backed proof objects (for example deterministic primality certificates such as Proth/Pocklington witnesses rather than probabilistic tests, or checkable DRAT/exact-rational certificates) paired with independent-language checkpoint replays (e.g. a pure-Python verifier checking sampled and boundary witnesses) and segment SHA-256 replay proofs so external referees can spot-check any slice in seconds;
    - deterministic, machine-readable output (canonical witness bytes and per-condition check status) so another implementation can compare with `tools/crosscheck.py`.
-3. **Plant a direction-aware failure (`--self-test`).** Add a `--self-test` mode that tests BOTH:
+3. **Stress-fuzz uniform, non-integer, and functional inequalities.** Extend small-case checks beyond tiny integers:
+   - **asymptotic / fixed-modulus probes:** evaluate every claimed uniform inequality across several orders of magnitude of the asymptotic parameter (for example `N` or a height parameter) while holding resonant moduli fixed;
+   - **non-integer floor/ceiling edges and parameter corners:** test fractional boundaries (such as `k + 0.5` and `k + 0.99`) and domain corners where floor/ceiling partitions can drop a singleton term;
+   - **1D functional / integral probes:** test stated analytic or integral inequalities on simple step functions and extreme support lengths to catch missing constant factors.
+   Record passing probes under `fuzz_checks` in `gate0_receipt.json` when a packet claims uniform or asymptotic inequalities.
+4. **Plant a direction-aware failure (`--self-test`).** Add a `--self-test` mode that mutates inputs to the **real verification functions called from `main()`** (never a local mock validator) and tests BOTH:
    - a **planted violation** tailored to the claim's direction (for a universal upper bound `∀x, f(x) ≤ B`, tightening `B` downward or injecting a known violating object causes a failure, whereas relaxing `B` upward does not; for an existential/feasibility check, choose a known failing instance or tighten the target so it must fail) — the checker MUST exit with a dedicated non-zero violation code (for example `10`, distinct from generic crash/import/usage codes `1` or `2`) AND emit a structured `VIOLATION:` record naming the planted case;
    - a **positive control** restoring the original condition on the same reference object — it MUST exit `0` and print `CONTROL_OK`.
    Inspect the structured output and exact child exit code; never accept a generic `exit 1` from a broken script or missing file as a passed `--self-test`. A check that cannot fail on a planted violation and pass on the restored control is not a check.
-4. **Run it as a bounded job**, never inside a model polling loop:
+5. **Execute locally for lightweight checks (`<= 10 s`, 1 core, `<= 2 GB` RAM; memory cap is advisory on macOS), and use bounded compute for heavy jobs:**
+   - **Authors MUST execute their own lightweight deterministic verifier locally** via `python3 tools/packet_gate.py run --script <verifier.py> --out gate0_receipt.json --timeout 10 --mem 2G` (never write arithmetic or outward-interval verifiers blind; memory cap is advisory on macOS) and pass Gate 0 (`python3 tools/packet_gate.py check --packet-dir <dir>`) before freezing a packet for blind review.
+   - **Jobs exceeding 10 s or 2 GB RAM** go on the dedicated compute host as bounded jobs, never inside a model polling loop:
 
    ```sh
    python3 tools/jobs.py submit check-L1 --cpus 0 --mem 2G --wall 600 -- \
@@ -39,7 +49,7 @@ A prose argument can look plausible for hours before a reviewer catches an error
    ```
 
    After `--self-test` confirms the structured `VIOLATION:` + `CONTROL_OK` pass (not a broken-script crash), run the real range with `--cpus`, `--mem`, and `--wall`. Record whether the run ended as **verified witness**, **exhausted stated domain**, or **inconclusive/timeout** (only an exhausted stated domain justifies a finite-range `checked:<range>` label).
-5. **Record the outcome** in the attempt log (`tools/attempts.py add`) and on the problem's lemma map (`skills/lemma-map`): `checked:<range>` (holds on the whole range), `failed:<smallest case>`, or `unchecked` (with a one-line reason if no finite instance exists).
+6. **Record the outcome** in the attempt log (`tools/attempts.py add`) and on the problem's lemma map (`skills/lemma-map`): `checked:<range>` (holds on the whole range), `failed:<smallest case>`, or `unchecked` (with a one-line reason if no finite instance exists).
 
 ## What the outcomes mean
 

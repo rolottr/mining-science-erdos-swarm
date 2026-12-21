@@ -37,10 +37,11 @@ flowchart LR
 ## Search before you prove, and search again before you publish
 
 This is the rule that saves the most seat-hours. Solutions and partial results for problems on popular lists
-appear first in places that the official lists reflect days or weeks later: GitHub repositories, draft pull
-requests on Lean statement collections, registry entries, live attempt trackers such as `erdosproblemaday.com`,
-Zenodo deposits, preprints. Several groups often work on the same problem in the same week. A search done once
-at the start is not enough.
+appear first in places that the official lists reflect days or weeks later: GitHub repositories, open pull
+requests (not only default branches) on Lean statement collections and public AI-audit/review repositories
+(such as `BoltonBailey/formal-conjectures-ai-review`), registry entries, live attempt trackers such as
+`erdosproblemaday.com` (working reports and same-day reader submissions), Zenodo deposits, preprints. Several
+groups often work on the same problem in the same week. A search done once at the start is not enough.
 
 Run the search at three moments:
 
@@ -105,6 +106,7 @@ your own record of what moved and update it.
 
 | Problem shape | What usually happens | Verdict |
 |---|---|---|
+| Explicit-crossover bridges (published finite tables or explicit theorems up to threshold `D`, plus an explicit analytic or combinatorial method that can reach `D` with a hard scalar margin) | clear numeric scoreboard; finite-to-asymptotic glue formalizes cleanly once the margin clears | strong priority (`skills/new-pathways` Explicit-Crossover Bridge) |
 | A variant much weaker or stronger than the main question (a parameter allowed to grow where the problem fixes it) | can fall quickly to an elementary argument | moves fast; check whether the variant matters before calling it progress |
 | Bounded-parameter ranges with exact finite certificates | ranges get pushed step by step | moves steadily; the full problem usually does not |
 | Finite cases reducible to an enumeration | small cases fall, then the state space explodes | moves until the blowup; then only a mathematical reduction helps ([state-space blowup](../lessons/math-failure-modes.md#state-space-blowup)) |
@@ -131,6 +133,18 @@ Score each from 0 to 2 and write the reason next to the number:
   are not results on open problems ([known theorems](../lessons/math-failure-modes.md#known-theorems-formalised-as-progress)).
 - **Do not spend the swarm's budget re-verifying other people's proofs** unless that is the goal you chose.
   Verifying others' work is valuable mathematics; decide up front whether it is your goal.
+- **Proof-route credibility hierarchy:** rank candidate closing routes by external refereeability, not only
+  internal validity — prefer a full Lean 4 kernel proof (or bridge into a Comparator-verified Lean repo),
+  next a short Lean 4 structural reduction + published theorems + deterministic replayable certificate, and
+  long (30+ page) custom analytic manuscripts only as a last resort (`skills/new-pathways`,
+  [heavy analytic bridge written before pricing a bounded-gap certificate](../lessons/process-failure-modes.md#heavy-analytic-bridge-written-before-pricing-a-bounded-gap-certificate)).
+- **Lock-the-Win Rule (no goalpost creep):** once a sound route clears blind-review convergence (and
+  `skills/lean-gate` where applicable) using standard published results, freeze, verify, and ship that closure
+  first under its honest label (`claimed`/`claimed-ai-reviewed` until `lean-gate` passes) via
+  `skills/release-checklist` (`skills/new-pathways`,
+  [goalpost creep after a valid closure](../lessons/process-failure-modes.md#goalpost-creep-after-a-valid-closure)).
+  Formalizing an unformalized external dependency is a follow-up campaign after release unless
+  `skills/release-checklist` refuses the label.
 
 ## Coordinating with other groups (decentralised)
 
@@ -138,7 +152,16 @@ There is no central claims list here, on purpose: a list that strangers can writ
 for prompt injection into every agent that reads it, it needs a moderator, and groups racing for priority
 will not use it. Use the venues that already exist, and read what others publish:
 
-- **Draft pull requests** on google-deepmind/formal-conjectures for statements you are formalising.
+- **Open pull requests on statement and AI-audit repos:** check open PRs (not only default branches) on
+  google-deepmind/formal-conjectures and public AI-audit/review repositories such as
+  `BoltonBailey/formal-conjectures-ai-review` (`tools/prior_work.py` automatically checks
+  `BoltonBailey/formal-conjectures-ai-review` default-branch `audits/FormalConjectures/ErdosProblems/<N>/` and
+  paginated live open PRs including changed file paths for batch PRs, plus paginated live open PRs for
+  `prior_work.extra_pr_repos`, plus indexed issues/PRs on `formal-conjectures` — open-PR diffs on
+  `formal-conjectures` itself remain a manual check in `skills/prior-work-search` step 3;
+  [unmerged audit or disproof sitting in an open pull request](../lessons/process-failure-modes.md#unmerged-audit-or-disproof-sitting-in-an-open-pull-request)).
+  Open a draft PR early if you are formalising a statement others may also be formalising; it is the cheapest
+  form of coordination.
 - **Registries** (Palomar) for finished formalisations; they are searchable (`tools/prior_work.py` uses the API).
 - **Live attempt trackers** (`erdosproblemaday.com`) for recent AI-assisted attempts, partial results and
   published reader submissions (`tools/prior_work.py` queries `/problem/N`; `/submissions` lists recent entries).

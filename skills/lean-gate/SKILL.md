@@ -11,6 +11,8 @@ description: 'Decide mechanically whether a Lean proof is done. Run tools/lean_g
 
 **Recommended tier and role:** tier 0 (the gate is a script); a tier-2 `lean-grinder` fixes what it reports.
 
+**Architecture-Freeze Before Lean:** do not launch multi-seat Lean formalization on an unsettled or contested proof architecture (early upstream bridges under `skills/statement-check` are exempt; see `skills/swarm-coordinator`). Wait until Gate 0 (`tools/packet_gate.py check`) and one fast-fail cross-family adversarial architecture review clear, then formalize the settled bridge in a single focused sprint.
+
 ## Run
 
 ```sh

@@ -24,8 +24,17 @@ Before starting either track, **freeze four items** in writing: (1) the exact up
 | **Single finite-witness / falsifiable** (`∃x` finite object, or refuting `∀x P(x)` via one finite counterexample) | Positive: one independently verified object settles the claim. Negative: an **exhausted stated domain** gives an exclusion bound only; timeout is inconclusive. Note: for `∀n ∃x P(n,x)`, one witness for a single `n` does NOT settle the universal statement. | **Track A** (Calibrated Witness-First Funnel) + **Track B** if rigid extremal structure emerges |
 | **Bounded-parameter / decidable slice** (fixed small `k` whose search space is verified finite; fixing `k` alone can still leave an infinite space) | Positive: verified finite certificate for that slice. Negative: independently replayed exhaustion/infeasibility proof settles the slice only. Lifting a slice or claiming optimality requires a separate mathematical argument. | **Track A** for sharp threshold data + **Track B** for lifting / transfer reductions |
 | **Asymptotic / analytic / structural** (`∀ ε > 0`, `o(f(n))`, density, infinite families, universal structural theorem) | Requires a new invariant, potential function, duality, decomposition, or hybrid analytic + finite bridge; finite probes cannot settle the asymptotic statement. | **Track B** (Obstruction-Breaking Structural Synthesis) backed by small-`n` probes from **Track A** |
+| **Explicit-crossover bridge** (published theorems or verified finite tables cover up to threshold `D`, and an explicit analytic or combinatorial method can reach down to `D`) | Positive: closing the overlap at `D` with positive numerical margin settles the universal statement. Negative: exact gap margin tells how far the threshold still needs to move. | **Explicit-Crossover Bridge** (hard scalar scoreboard + lightweight local verifiers + clean Lean interface) |
 
 Confirm a fresh prior-work search (`skills/prior-work-search`) and a verified upstream statement (`skills/statement-check`). Drop targets whose published exhaustive record is already far beyond what your compute budget can reach, or whose statement is already claimed/settled.
+
+### Proof-route credibility hierarchy
+
+Rank candidate closing routes by **external refereeability**, not only internal validity:
+
+1. **Full Lean 4 kernel proof** (or a kernel-checked bridge into an existing Comparator-verified Lean repository).
+2. **Short Lean 4 structural reduction + standard published theorems + fast, mechanically replayable deterministic certificate** (witness-backed, spot-checkable in seconds).
+3. **Long (30+ page) custom analytic manuscripts only as a last resort** — they remain error-prone even after multi-family review and are routinely downgraded to partial or conditional by external reviewers.
 
 ## Phase 1 — Informed Banned-Graveyard Card and searchable retirement ledger
 
@@ -82,6 +91,17 @@ Every candidate pathway MUST include five mandatory fields before it earns compu
 4. **Crossover-scale estimate and adversarial test plan:** explicit estimate of the scale where small-`n` agreement could break (parity, logarithmic thresholds, dense vs sparse regimes, threshold shifts), concrete adversarial families to test on both sides of the scale where feasible, and an explicit note marking any untestable regime as open.
 5. **Measurable reduction:** which open gap claim or remaining unreviewed count on `research/maps/<problem>_map.tsv` shrinks if this lemma holds.
 
+### Explicit-Crossover Bridge (Target Scorecard)
+
+Alongside Track A and Track B, actively score and prioritize open statements matching all four crossover-bridge traits:
+
+1. **Published finite coverage:** explicit published theorems or verified numerical tables cover the range up to a concrete finite threshold `D`.
+2. **Reachable explicit asymptotic method:** an explicit analytic or combinatorial method can plausibly reach down to `D` directly without fragile intermediate bridge layers.
+3. **Hard scalar scoreboard:** progress is tracked as a concrete real margin or slack (for example an error budget dropping below the main-term constant), not a vague qualitative barrier.
+4. **Clean finite-to-asymptotic Lean interface:** the finite base, congruence/structural glue, and conditional implication formalize cleanly in Lean in a short sprint once the proof architecture freezes.
+
+**Bounded-gap compute-first & algebraic reduction before compute:** whenever a problem reduces to a bounded numerical gap `[A, B]` between two published anchors, price out a deterministic computational certificate or ladder (such as deterministic primality witnesses like Proth/Pocklington certificates, exact residue trees, or SAT/DRAT proofs) *before* writing a long custom analytic bridge. Before launching multi-hour compute, spend ~10 minutes minimizing the algebraic covering modulus / residue-class count and running a 1-minute calibrated benchmark to project wall-time accurately, and build the Lean structural reduction in parallel while the certificate runs.
+
 ## Phase 3 — Kill-fast crucible, anti-restatement check, and independent verification
 
 Before committing persistent top-tier proving seats to any candidate pathway or celebrating any witness hit:
@@ -96,6 +116,8 @@ Before committing persistent top-tier proving seats to any candidate pathway or 
 
 - **Provisional entry first:** a Track B candidate that survives Phase 3 enters `research/maps/<problem>_map.tsv` (`skills/lemma-map`) only as **provisional** (`unchecked` or `checked:<range>`, never `reviewed`). It does NOT count as stop-rule progress while provisional or while review is pending.
 - **Promotion to persistent proving:** a provisional Track B route promotes to persistent top-tier proving seats ONLY after passing independent cross-family sign-off (including the Phase 3 anti-restatement check) with a recorded measurable reduction, under the problem's written `skills/stop-rule`, then proceeds to persistent proving, cross-family `skills/blind-review`, and `skills/lean-gate`. A verified Track A witness promotes directly to `skills/statement-check`, independent per-condition verification (`tools/crosscheck.py`), `skills/lean-gate` (if kernel-checkable), and `skills/blind-review`.
+- **Lock-the-Win Rule (No Goalpost Creep):** once a sound route clears blind-review convergence (and `skills/lean-gate` where applicable) using standard published results, freeze, verify, and ship that closure first under its honest evidence label (`claimed`/`claimed-ai-reviewed` until `skills/lean-gate` passes) through `skills/release-checklist` (a human submits any outward release per `NORMS.md`). Formalizing an unformalized external dependency is a follow-up campaign after release unless `skills/release-checklist` refuses the label.
+- **Orthogonal simplification sprints:** when a heavy route hits an external-acceptance or complexity wall, run a budgeted parallel simplification sprint per `skills/swarm-coordinator` rather than polishing the heavy bridge serially.
 - **Hard programme kill switch (expiry takes precedence):** fix a bounded discovery budget up front (for example, one calibration + bounded probe window on Track A, or two synthesis-and-crucible cycles on Track B, within a stated seat-hour and wall-time cap). Expiry takes precedence over pending reviews or unverified provisional routes: if the budget expires with **zero verified witnesses** and **zero independently verified gap-reducing reductions**, retire the discovery campaign cleanly and write the obstruction note to `research/obstructions/<problem>.md` (using `prompts/obstruction-writeup.md` as a read-only template) recording the updated Graveyard Card, retirement ledger, exact search frontiers, and what new tool or theorem would reopen it.
 
 ## Output

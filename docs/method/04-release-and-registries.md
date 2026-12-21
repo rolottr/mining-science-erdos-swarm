@@ -127,8 +127,12 @@ These rules are binding in this repository (see `NORMS.md`):
 
 ## Wording, authorship consistency, and post-publication audits
 
-Run the prior-work recheck on the release day (chapter 1; `release_check.py` refuses a stale saved search), and
-for numerical bounds also search the leading digits of the bound and the "cited by" lists of the papers your
+Run the prior-work recheck on the release day (chapter 1; `release_check.py` refuses a stale saved search),
+inspecting **open pull requests (not only default branches)** on upstream formalization and public AI-audit/review
+repositories (`formal-conjectures` and `BoltonBailey/formal-conjectures-ai-review`, both default-branch
+`audits/...` and open PRs) alongside `erdosproblemaday.com` working reports and same-day submissions
+([unmerged audit or disproof sitting in an open pull request](../lessons/process-failure-modes.md#unmerged-audit-or-disproof-sitting-in-an-open-pull-request)).
+For numerical bounds also search the leading digits of the bound and the "cited by" lists of the papers your
 packet cites. Then read the README as a stranger would:
 does any sentence suggest more than the evidence labels allow? Fixes of the kind this needs:
 

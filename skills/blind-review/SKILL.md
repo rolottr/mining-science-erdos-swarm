@@ -13,6 +13,8 @@ description: 'Try to break a claimed proof (Lean or prose) as a reviewer from a 
 
 ## Set-up (for the coordinator)
 
+- **Gate 0 before blind review:** before freezing a packet for cross-family review, require the author to run lightweight local verification (`tools/packet_gate.py run --timeout 10 --mem 2G`) and pass `python3 tools/packet_gate.py check --packet-dir <dir>` (hash-bound receipt matching current script SHA-256, anti-theater AST lint, single-source-of-truth constant binding, and any declared `fuzz_checks`). Never burn a cross-family blind review on an unexecuted verifier or drifted constants.
+- **Tiered review cadence:** run Gate 0 (`tools/packet_gate.py`) first, then route to the fastest high-precision cross-family adversarial referee (Gate 1) to catch mathematical or architectural flaws quickly, and reserve slower third-family line-by-line reviews for the converged final stamp. A Gate-1 review counts toward multi-family convergence ONLY if it is a complete review of the exact frozen digest following the steps below (never a skim). Every revision to a statement, definition, proof step, or verifier creates a new frozen digest and requires re-review until independent families converge on that exact digest.
 - Pick a reviewer from a **different model family** than the author. For prose proofs without Lean, three model
   families can raise a result only to `claimed-ai-reviewed`; the word "proved" needs a human mathematician
   (docs/method/02).
@@ -26,7 +28,13 @@ description: 'Try to break a claimed proof (Lean or prose) as a reviewer from a 
      trusted base (for computer-assisted results);
   6. the `skills/lemma-map` dependency snapshot for the claim's premises with earned and derived statuses
      (`tools/lemma_map.py status`);
-  7. the dated prior-work table (`research/prior_work/N.md`).
+  7. the dated prior-work table (`research/prior_work/N.md`);
+  8. **Gate-0 evidence:** `gate0_receipt.json` (or `receipt.json`/transcript) and `constants.json` (if present);
+     **re-execute** the verifier yourself outside the author's directory
+     (`python3 tools/packet_gate.py run --script <frozen>/verify.py --out /tmp/reviewer_receipt.json --timeout 10 --mem 2G`),
+     compare `stdout_sha256` against the author's receipt, and run
+     `python3 tools/packet_gate.py check --packet-dir <frozen>` — a FAIL, non-zero exit, or hash mismatch is an
+     objection (`check --packet-dir` alone binds receipt bytes to the script on disk and does not re-execute).
   **Do not** give: the author's verdict, summaries ("all checks pass"), other reviews, or narrative chat history.
 - Time box: 1 to 3 hours. Brief template: `prompts/blind-second-attempt.md`.
 
@@ -46,9 +54,14 @@ description: 'Try to break a claimed proof (Lean or prose) as a reviewer from a 
 3. **Classify every finding:** gap (repairable), error (false step), counterexample (false statement), wording
    (true but described as more), or cosmetic.
 4. **Propose a repair** when you can, and check it as carefully as the original.
-5. **Verify cited external results:** if the proof invokes an external theorem, constant, or numeric bound from a
-   published paper, check the exact theorem number, hypotheses, constant, and range against the cited source
-   rather than taking the author's summary on trust.
+5. **Verify cited external results and audit unrefereed preprints:** if the proof invokes an external theorem,
+   constant, or numeric bound from a published paper, check the exact theorem number, hypotheses, constant, and
+   range against the cited source rather than taking the author's summary on trust. Never treat an unrefereed
+   arXiv preprint monograph's intermediate explicit inequalities as black-box gospel: audit every cited
+   intermediate lemma directly (auditing a cited dependency your own proof invokes verifies your own trusted
+   base and is not re-verifying others' results), check GitHub for existing sorry-free Lean formalizations of
+   major external theorems (which often document and repair draft typos or scaling bugs), and prefer routes
+   that invoke only the universally accepted, refereed headline theorem.
 
 ## Multi-round convergence and repair-review discipline
 

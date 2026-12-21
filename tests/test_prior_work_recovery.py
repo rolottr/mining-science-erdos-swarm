@@ -31,7 +31,7 @@ class Base(unittest.TestCase):
         self.addCleanup(stack.close)
         self.addCleanup(shutil.rmtree, self.d, True)
         cfg = dict(pw.CFG, cache_dir=self.d, cache_ttl_hours=12, retry_pause_seconds=5, retry_budget_seconds=60,
-                   statement_repos=[], extra_github_repos=[], web_search_cmd=None)
+                   statement_repos=[], extra_github_repos=[], extra_pr_repos=[], audit_dirs={}, web_search_cmd=None)
         stack.enter_context(patch.multiple(pw, CFG=cfg, FIXTURES=None, REFRESH=False))
         self.sleeps = stack.enter_context(patch.object(pw, "_sleep"))
         self.catalogue, self.seen = {}, []

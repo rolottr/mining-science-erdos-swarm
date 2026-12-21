@@ -245,3 +245,89 @@ build-cache sizes periodically.
 **Prevent.** Require workers to commit deliverables on their private branch before finishing while leaving
 worktrees intact for collection (`prompts/README.md`), and have the coordinator remove idle worktrees and
 disposable build caches only after merge/archive and completed reviews (`skills/swarm-coordinator`).
+
+## Goalpost creep after a valid closure
+
+**What it looks like.** A sound route using standard published theorems already clears review, yet seats spend
+hours attempting to eliminate a standard published dependency before the valid closure is locked and published.
+
+**Detect.** Compare active proving hypotheses against already reviewed routes on the lemma map; watch for new
+side-quests aimed at removing standard external theorems while the main closure remains unpublished.
+
+**Prevent.** Enforce the **Lock-the-Win Rule** (`skills/new-pathways`, `skills/stop-rule`): freeze, verify,
+and ship the sound closure first, then decide separately whether removing an external dependency is worth a
+follow-up campaign.
+
+## Blind authoring without local verification
+
+**What it looks like.** Authors write multi-hundred-line numerical or interval verifiers without executing a
+lightweight local check, shipping unexecuted code, drifted manuscript constants, toy self-tests, or stale
+transcripts straight into long cross-family blind reviews.
+
+**Detect.** Run `tools/packet_gate.py check` on every frozen packet; check whether receipt hashes match the
+current verifier on disk and whether prose constants match `constants.json`.
+
+**Prevent.** Separate cheap local verification (`<= 10 s`, 1 core, `<= 2 GB` RAM via `tools/packet_gate.py run`)
+from heavy compute: require authors to execute their lightweight verifier locally, bind prose constants from code
+(`tools/packet_gate.py sync-constants`), and pass Gate 0 (`skills/check-first`, `skills/blind-review`) before
+requesting blind review.
+
+## Premature formalization of an unsettled architecture
+
+**What it looks like.** Dozens of Lean seats formalize an intermediate or fragile proof bridge while the proof
+architecture is still changing, only for a cleaner direct argument to replace the bridge and discard most of the
+Lean work.
+
+**Detect.** Log `stage` and `route` via `tools/attempts.py add` and track the premature-Lean ratio in
+`tools/efficiency.py` (`stage=lean` attempts before a route clears review; early `statement-check` bridges are
+exempt).
+
+**Prevent.** Enforce **Architecture-Freeze Before Lean** (`skills/swarm-coordinator`, `skills/lean-gate`): wait
+until Gate 0 (`tools/packet_gate.py check`) and one fast-fail cross-family architecture review clear, then
+formalize the settled bridge in a single focused sprint.
+
+## Dual-branch revision collisions
+
+**What it looks like.** Two desks or parallel workers rewrite the same proof version simultaneously (or backup
+hedging routes stay active after one route clears review with an order-of-magnitude wider margin), producing
+incompatible revisions whose work is discarded at merge time.
+
+**Detect.** Compare active seat briefs and branches targeting the same problem version and check whether backup
+routes remain running after a dominant route clears Gate 0 and Gate 1 review.
+
+**Prevent.** Apply **Margin-Dominance Pruning** and **Single-Branch Ownership** (`skills/swarm-coordinator`,
+`skills/stop-rule`): pause (do not delete) fragile backup routes once a dominant route clears Gate 0 and Gate 1
+review with an order-of-magnitude wider verified margin, and assign one active revision branch per frozen version.
+
+## Heavy analytic bridge written before pricing a bounded-gap certificate
+
+**What it looks like.** An open problem reduces to a bounded numerical gap `[A, B]` between two published
+anchors, yet the swarm spends dozens of seats drafting and patching a 30+ page custom analytic bridge that
+external reviewers later downgrade to partial or conditional — when a minimized algebraic covering modulus and a
+fast, deterministic replayable certificate could have closed `[A, B]` cleanly alongside a short Lean reduction.
+
+**Detect.** Whenever a remaining gap has explicit finite endpoints `[A, B]`, ask whether a deterministic
+certificate or ladder has been priced out (covering modulus minimized + 1-minute benchmark) before drafting
+heavy prose.
+
+**Prevent.** Follow the **proof-route credibility hierarchy** and **bounded-gap compute-first** rules in
+`skills/new-pathways` and `skills/counterexample-hunt` (minimize the algebraic covering modulus and run a
+1-minute calibrated benchmark before multi-hour compute, building the Lean structural reduction in parallel). If a
+heavy route hits an external-acceptance or complexity wall, run a short parallel **orthogonal simplification
+sprint** (`skills/swarm-coordinator`) instead of polishing the heavy manuscript serially.
+
+## Unmerged audit or disproof sitting in an open pull request
+
+**What it looks like.** Default-branch code search and published registries look empty, so a release claims
+"first" or "no earlier claim found", only for a bulk audit or informal disproof sketch to have been sitting in
+an open pull request on an upstream formalization repo or public AI-audit repository for days before merging.
+
+**Detect.** Inspect live open pull requests (not only default branches) on `google-deepmind/formal-conjectures`,
+`BoltonBailey/formal-conjectures-ai-review` (default-branch `audits/...` and open PRs), and any configured
+`prior_work.extra_pr_repos`, plus same-day submissions and working reports on `erdosproblemaday.com`.
+
+**Prevent.** Run `tools/prior_work.py` (which checks default-branch `audits/FormalConjectures/ErdosProblems/<N>/`
+and paginated live open PRs including changed file paths on `BoltonBailey/formal-conjectures-ai-review`,
+paginated live open PRs on `extra_pr_repos`, and indexed issues/PRs on `formal-conjectures`) and manually inspect
+open PR diffs on `formal-conjectures` itself on release day before any novelty wording (`skills/prior-work-search`,
+`skills/release-checklist`).

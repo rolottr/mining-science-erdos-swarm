@@ -65,7 +65,7 @@ python3 tools/lemma_map.py check-premises --require-reviewed research/maps/<prob
 
 - **Briefs:** the sub-goal of a proving brief is one claim id from the gap on a viable route.
 - **Stop rule:** progress is a gap claim reaching `reviewed` or `lean`, a viable route's transitive count below `reviewed` dropping, or an independently verified counterexample/witness (`skills/stop-rule`). An empty initialized map or a pending uncompleted review does not count as progress.
-- **Blind reviews:** give the reviewer the common blind review packet (`skills/blind-review`): statement, definitions, proof or program source, `check-first` script and output, Lean gate/bridge evidence (if applicable), the lemma-map dependency snapshot for the claim's premises, and the dated prior-work table — excluding prior verdicts and chat history.
+- **Blind reviews:** give the reviewer the common blind review packet (`skills/blind-review`): statement, definitions, proof or program source, `check-first` script and output, Lean gate/bridge evidence (if applicable), the lemma-map dependency snapshot for the claim's premises, the dated prior-work table, and Gate-0 evidence (`gate0_receipt.json` / `constants.json` so the reviewer can re-execute the verifier via `tools/packet_gate.py run`, compare `stdout_sha256`, and run `tools/packet_gate.py check --packet-dir <frozen>`) — excluding prior verdicts and chat history.
 
 ## Output
 

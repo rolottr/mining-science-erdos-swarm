@@ -37,9 +37,13 @@ statement fidelity: kernel-checked.>
 
 - Time: <N> seat-hours. Run `python3 tools/usage_guard.py guard --role <role>` before starting long work.
 - Check every new claimed lemma, inequality, reduction, or transfer step in the same round using
-  `skills/check-first` (exact arithmetic + direction-aware `--self-test` planted failure and positive control,
-  run bounded via `tools/jobs.py submit NAME --cpus ... --mem ... --wall ... -- <cmd>`). Unchecked claims do
-  not count as progress.
+  `skills/check-first` (exact arithmetic with differential float printing, uniform/non-integer/functional
+  stress fuzzing, single-source-of-truth constants bound from code, and direction-aware `--self-test` planted
+  failure and positive control). Execute lightweight deterministic checks (`<= 10 s`, 1 core, `<= 2 GB` RAM)
+  locally via `python3 tools/packet_gate.py run --script <verifier.py> --out gate0_receipt.json --timeout 10 --mem 2G`
+  and pass `python3 tools/packet_gate.py check --packet-dir <dir>` before freezing a packet for blind review;
+  run heavier jobs bounded via `tools/jobs.py submit NAME --cpus ... --mem ... --wall ... -- <cmd>`.
+  Unchecked claims do not count as progress.
 - Stop when two attempts fail for the same structural reason, when the sub-goal turns out to need something as
   hard as the open problem, when the written stop rule (`research/maps/<N>_stop.md`) triggers, or when time runs
   out. Then write the obstruction note to `research/obstructions/<N>.md` (using `prompts/obstruction-writeup.md`

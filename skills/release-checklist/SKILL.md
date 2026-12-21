@@ -32,7 +32,12 @@ link). Skeleton repository: `templates/result-repo/`.
       preliminary releases without completed proof review must label the result `"claimed"` / `"preliminary"` and
       list the missing review explicitly at the top).
 - [ ] Prior-work recheck run **today** against the saved search (`skills/prior-work-search` using
-      `--save-pending` and `--accept`, including bound-digit and citing-list checks for numerical bounds): every
+      `--save-pending` and `--accept`, including bound-digit and citing-list checks for numerical bounds, AND
+      explicitly inspecting **open pull requests — not only default branches** — on `formal-conjectures` and
+      public AI-audit/review repositories such as `BoltonBailey/formal-conjectures-ai-review` alongside
+      `erdosproblemaday.com` working reports and same-day submissions, since bulk audits or informal disproof
+      sketches can sit unmerged in an open PR for days; after upgrading `tools/prior_work.py`, regenerate every
+      saved search with `--recheck --save-pending` then `--accept` so newly added sources are populated): every
       new hit read, verdict updated, reviewed bytes promoted; `release_check.py prior-work research/prior_work/N.json --problem N`
       passes. The README's Prior work section lists what overlaps and is dated; any stronger external numerical
       record is credited prominently without judging correctness, and any unchecked complete claim is recorded

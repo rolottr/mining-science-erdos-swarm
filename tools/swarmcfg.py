@@ -15,7 +15,9 @@ DEFAULTS = {
     "jobs": {"host": "", "root": ".jobs", "allowed_cpus": None},
     "prior_work": {"cache_dir": ".cache/prior_work", "cache_ttl_hours": 12, "min_interval_seconds": {},
                    "retry_pause_seconds": 5, "retry_budget_seconds": 60,
-                   "extra_github_repos": [], "statement_repos": [], "web_search_cmd": None,
+                   "extra_github_repos": [], "extra_pr_repos": [], "statement_repos": [],
+                   "audit_dirs": {"BoltonBailey/formal-conjectures-ai-review": "audits/FormalConjectures/ErdosProblems"},
+                   "web_search_cmd": None,
                    "max_age_days": 3, "user_agent": "mining-science-prior-work/0.1 (+https://github.com/rolottr/mining-science-erdos-swarm)"},
     "banned_models": [],
 }

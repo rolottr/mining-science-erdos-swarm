@@ -908,8 +908,173 @@ class PriorWorkParsers(unittest.TestCase):
         # a small number alone in a title matches unrelated work; it needs "problem", "Erdős" or "#" next to it
         d = {"items": [{"title": "On 7-avoiding permutations", "body": "", "state": "open", "html_url": "u1"},
                        {"title": "feat(ErdosProblems/7): add statement", "body": "", "state": "open", "html_url": "u2"},
-                       {"title": "Fix #7", "body": "", "state": "open", "html_url": "u3"}]}
-        self.assertEqual([r[2] for r in self.pw.parse_issues(d, 7, "example/statements")], ["u2", "u3"])
+                       {"title": "Fix #7", "body": "", "state": "open", "html_url": "u3"},
+                       {"title": "Batch audit", "body": "Adds audits/ErdosProblems/7.md", "state": "open", "html_url": "u4",
+                        "pull_request": {"merged_at": None}}]}
+        self.assertEqual([r[2] for r in self.pw.parse_issues(d, 7, "example/statements")], ["u2", "u3", "u4"])
+
+    def test_open_prs_and_pr_repo_dedup(self):
+        items = json.loads(fixture("open_prs.json"))
+        rows = self.pw.parse_open_prs(items, 99999, "example/ai-review")
+        links = [r[2] for r in rows]
+        self.assertEqual(links, [
+            "https://github.com/example/ai-review/pull/10",
+            "https://github.com/example/ai-review/pull/11",
+            "https://github.com/example/ai-review/pull/12",
+            "https://github.com/example/statements/pull/2",
+        ])  # "touches 99999 lines" and unmatched batch PR #14 are dropped by parse_open_prs alone
+        self.assertTrue(rows[0][0].startswith("PR open (draft): "))
+        self.assertTrue(rows[1][0].startswith("PR open: Bulk audit:"))
+        # --since filters older open PRs
+        since_rows = self.pw.parse_open_prs(items, 99999, "example/ai-review", since="2030-12-10")
+        self.assertEqual([r[2] for r in since_rows], ["https://github.com/example/ai-review/pull/12"])
+        # Date ranges, year spans ("Erdos 1913-1996"), and duration phrases never false-positive; catalogue ranges do match
+        noise_prs = [
+            {"title": "Release notes 2030-12", "body": "updated 2030-07-08", "draft": False,
+             "updated_at": "2030-12-01T00:00:00Z", "html_url": "u-date", "head": {"ref": "main"}},
+            {"title": "Biography of Erdos 1913-1996", "body": "", "draft": False,
+             "updated_at": "2030-12-01T00:00:00Z", "html_url": "u-life", "head": {"ref": "bio"}},
+            {"title": "Fix problem 1 - 2 hours timeout", "body": "", "draft": False,
+             "updated_at": "2030-12-01T00:00:00Z", "html_url": "u-hrs", "head": {"ref": "timeout"}},
+        ]
+        self.assertEqual(self.pw.parse_open_prs(noise_prs, 7, "example/ai-review")[0][0], "no matching open PRs")
+        self.assertEqual(self.pw.parse_open_prs(noise_prs, 1950, "example/ai-review")[0][0], "no matching open PRs")
+        self.assertEqual(self.pw.parse_open_prs(noise_prs, 2, "example/ai-review")[0][0], "no matching open PRs")
+        cat_range = [{"title": "Audit problems 1-1000", "body": "", "draft": False,
+                      "updated_at": "2030-12-01T00:00:00Z", "html_url": "u-cat", "head": {"ref": "batch"}}]
+        self.assertEqual([r[2] for r in self.pw.parse_open_prs(cat_range, 777, "example/ai-review")], ["u-cat"])
+        # Extended separators (dot, colon, en-dash, em-dash) match cleanly without substring collisions
+        for txt, n in (
+            ("FormalConjectures.ErdosProblems.99999", 99999),
+            ("ErdosProblems.99999", 99999),
+            ("Erdős–8888", 8888),
+            ("Erdos—8888", 8888),
+            ("Erdos:8888", 8888),
+        ):
+            self.assertTrue(self.pw.mentions(txt, n), (txt, n))
+            self.assertTrue(self.pw._mentions_pr_target(txt, "", n), (txt, n))
+        for txt, n in (("FormalConjectures.ErdosProblems.99999", 9999), ("Erdős–88881", 8888), ("Erdos:88881", 8888)):
+            self.assertFalse(self.pw.mentions(txt, n), (txt, n))
+            self.assertFalse(self.pw._mentions_pr_target(txt, "", n), (txt, n))
+        # Fail closed on non-list, non-dict, or non-string/non-dict field payloads (ValueError, never TypeError/AttributeError)
+        for bad_payload in (
+            {"message": "bad payload"},
+            ["not-a-dict"],
+            [{"title": 123, "body": "", "html_url": "u"}],
+            [{"title": "t", "body": ["bad"], "html_url": "u"}],
+            [{"title": "t", "body": "", "head": "not-a-dict", "html_url": "u"}],
+            [{"title": "t", "body": "", "head": {"ref": 99}, "html_url": "u"}],
+        ):
+            with self.assertRaises(ValueError):
+                self.pw.parse_open_prs(bad_payload, 99999, "example/ai-review")
+        # src_pr_repo combines default-branch audits, open PRs (including batch changed-file matching), and search/issues
+        saved_gh = self.pw.gh
+        try:
+            def fake_gh(path, params=None, accept=None):
+                if path.endswith("/contents/audits/FormalConjectures/ErdosProblems/99999"):
+                    return json.loads(fixture("audit_contents.json"))
+                if path.endswith("/pulls/14/files"):
+                    return json.loads(fixture("open_pr_files_hit.json"))
+                if path.endswith("/pulls/13/files"):
+                    return json.loads(fixture("open_pr_files_miss.json"))
+                if path.endswith("/pulls"):
+                    return items
+                return json.loads(fixture("issues.json"))
+            self.pw.gh = fake_gh
+            merged = self.pw.src_pr_repo("example/ai-review", 99999, None,
+                                         audit_dir=self.pw.AUDIT_DIR)
+            merged_links = [r[2] for r in merged]
+            self.assertEqual(merged_links.count("https://github.com/example/statements/pull/2"), 1)
+            self.assertIn("https://github.com/example/ai-review/pull/10", merged_links)
+            self.assertIn("https://github.com/example/ai-review/pull/14", merged_links)
+            self.assertNotIn("https://github.com/example/ai-review/pull/13", merged_links)
+            self.assertIn("https://github.com/example/statements/pull/1", merged_links)
+            self.assertTrue(any(r[0].startswith("audit on default branch: Erdos99999-erdos_99999.json") for r in merged))
+            self.assertTrue(any(
+                r[0].startswith("PR open (files): Add audits for 30 declarations (batch)")
+                and "audits/FormalConjectures/ErdosProblems/99999/Erdos99999-erdos_99999.json" in r[0]
+                for r in merged
+            ))
+            # Default-branch 404 returns "no audit on default branch"; non-404 fails closed
+            self.pw.gh = lambda path, params=None, accept=None: (_ for _ in ()).throw(RuntimeError("gh: Not Found (HTTP 404)"))
+            self.assertEqual(self.pw.src_default_branch_audits("example/ai-review", 99999)[0][0], "no audit on default branch")
+            self.pw.gh = lambda path, params=None, accept=None: (_ for _ in ()).throw(RuntimeError("gh: HTTP 500"))
+            with self.assertRaises(RuntimeError):
+                self.pw.src_default_branch_audits("example/ai-review", 99999)
+            # Pagination + fail-closed truncation in src_open_prs and src_issues
+            page1_prs = [{"number": 1000 + i, "title": "Other %d" % i, "body": "", "draft": False,
+                          "updated_at": "2030-12-01T00:00:00Z", "html_url": "https://example.org/p/%d" % i,
+                          "head": {"ref": "b"}} for i in range(100)]
+            page2_prs = [{"number": 2001, "title": "Audit Erdos 99999", "body": "", "draft": False,
+                          "updated_at": "2030-12-02T00:00:00Z", "html_url": "https://example.org/p/hit",
+                          "head": {"ref": "b"}}]
+            def paged_open(path, params=None, accept=None):
+                if path.endswith("/files"):
+                    return []
+                return page1_prs if (params or {}).get("page") == "1" else page2_prs
+            self.pw.gh = paged_open
+            saved_cap = self.pw.OPEN_PR_FILE_CAP
+            self.pw.OPEN_PR_FILE_CAP = 200
+            try:
+                prows = self.pw.src_open_prs("example/ai-review", 99999, None)
+            finally:
+                self.pw.OPEN_PR_FILE_CAP = saved_cap
+            self.assertIn("https://example.org/p/hit", [r[2] for r in prows])
+            # Full OPEN_PR_PAGES pages triggers fail-closed truncation ERROR
+            def full_open(path, params=None, accept=None):
+                if path.endswith("/files"):
+                    return []
+                return [{"title": "Audit Erdos 99999", "body": "", "draft": False, "updated_at": "2030-12-01T00:00:00Z",
+                         "html_url": "https://example.org/p/%s-%d" % ((params or {}).get("page"), i),
+                         "head": {"ref": "b"}} for i in range(100)]
+            self.pw.gh = full_open
+            trows = self.pw.src_open_prs("example/ai-review", 99999, None)
+            self.assertTrue(any(r[0].startswith("ERROR: open-PR listing truncated") for r in trows))
+            # 300 changed files on an open PR triggers fail-closed file-list truncation ERROR
+            def full_files(path, params=None, accept=None):
+                if path.endswith("/pulls/77/files"):
+                    return [{"filename": "audits/other_%s_%d.json" % ((params or {}).get("page"), i)} for i in range(100)]
+                return [{"number": 77, "title": "Huge batch PR", "body": "", "draft": False,
+                         "updated_at": "2030-12-01T00:00:00Z", "html_url": "https://example.org/p/77",
+                         "head": {"ref": "huge"}}]
+            self.pw.gh = full_files
+            frows = self.pw.src_open_prs("example/ai-review", 99999, None)
+            self.assertTrue(any(
+                r[0] == "ERROR: open-PR file list truncated after 300 files on example/ai-review#77; read by hand"
+                for r in frows
+            ), frows)
+            # Paginated src_issues finds page-2 hit and flags truncation past ISSUE_SEARCH_PAGES
+            full_issue_page = {"total_count": 400, "items": [
+                {"title": "Unrelated %d" % i, "body": "", "state": "open", "updated_at": "2030-12-01T00:00:00Z",
+                 "html_url": "https://example.org/i/%d" % i} for i in range(100)
+            ]}
+            self.pw.gh = lambda path, params=None, accept=None: full_issue_page
+            irows = self.pw.src_issues("example/statements", 99999, None)
+            self.assertTrue(any(r[0].startswith("ERROR: issue/PR search truncated") for r in irows))
+        finally:
+            self.pw.gh = saved_gh
+        # extra_pr_repos adds configurable PR repo sources and dedupes case-insensitively against FC_AI_REVIEW
+        sources = self.pw.erdos_sources({"problem": 99999}, dict(
+            self.pw.CFG, statement_repos=[], extra_github_repos=[],
+            extra_pr_repos=[self.pw.FC_AI_REVIEW.lower(), "example/custom-audits"],
+            audit_dirs={self.pw.FC_AI_REVIEW: self.pw.AUDIT_DIR},
+        ))
+        self.assertIn("formal-conjectures AI-review PRs", sources)
+        self.assertIn("repo example/custom-audits PRs", sources)
+        self.assertNotIn("repo " + self.pw.FC_AI_REVIEW.lower() + " PRs", sources)
+        # Config validation rejects bad types, bare strings, empty strings, and path-steering entries
+        for bad_cfg in (
+            {"extra_pr_repos": "a/b"},
+            {"extra_pr_repos": [5]},
+            {"extra_pr_repos": [None]},
+            {"extra_pr_repos": [""]},
+            {"extra_pr_repos": ["x/y/issues?state=all"]},
+            {"audit_dirs": "not-a-dict"},
+            {"audit_dirs": {"bad repo": "audits"}},
+            {"audit_dirs": {"a/b": "../escape"}},
+        ):
+            with self.assertRaises(ValueError):
+                self.pw.validate_repo_config(bad_cfg)
 
     def test_repositories(self):
         rows = self.pw.parse_repos([json.loads(fixture("repos.json"))], 99999, "2030-01-01")
@@ -1018,8 +1183,11 @@ class PriorWorkRuns(unittest.TestCase):
         self.pw = prior_work
         self.d = tempfile.mkdtemp()
         self.zen = json.loads(fixture("zenodo.json"))
+        self.open_prs = json.loads(fixture("open_prs.json"))
         self.saved = (prior_work.http, prior_work.gh, prior_work.CFG)
-        prior_work.CFG = dict(prior_work.CFG, cache_dir=os.path.join(self.d, "cache"), statement_repos=[], extra_github_repos=[], web_search_cmd=None)
+        prior_work.CFG = dict(prior_work.CFG, cache_dir=os.path.join(self.d, "cache"), statement_repos=[],
+                              extra_github_repos=[], extra_pr_repos=[],
+                              audit_dirs={prior_work.FC_AI_REVIEW: prior_work.AUDIT_DIR}, web_search_cmd=None)
 
         def http(url, timeout=30):
             if "erdosproblems.com" in url:
@@ -1041,6 +1209,14 @@ class PriorWorkRuns(unittest.TestCase):
             raise RuntimeError("unexpected url " + url)
 
         def gh(path, params=None, accept=None):
+            if "/contents/" in path:
+                return json.loads(fixture("audit_contents.json"))
+            if path.endswith("/pulls/14/files"):
+                return json.loads(fixture("open_pr_files_hit.json"))
+            if path.endswith("/files"):
+                return json.loads(fixture("open_pr_files_miss.json"))
+            if path.endswith("/pulls"):
+                return list(self.open_prs)
             return json.loads(fixture({"search/issues": "issues.json", "search/repositories": "repos.json",
                                        "search/code": "code.json"}[path]))
         prior_work.http, prior_work.gh = http, gh
@@ -1060,16 +1236,20 @@ class PriorWorkRuns(unittest.TestCase):
         saved = os.path.join(self.d, "new", "folder", "99999.json")
         rc, out = self.main("99999", "--oeis", "A000045", "--save", saved, "--out", os.path.join(self.d, "r", "99999.md"))
         self.assertEqual(rc, 0, out)
-        for source in ("problem page", "teorth database", "erdosproblemaday.com", "formal-conjectures file", "formal-conjectures PRs", "GitHub repos",
+        for source in ("problem page", "teorth database", "erdosproblemaday.com", "formal-conjectures file",
+                       "formal-conjectures PRs", "formal-conjectures AI-review PRs", "GitHub repos",
                        "GitHub code", "Palomar registry", "arxiv", "zenodo", "OEIS", "web search"):
             self.assertIn("| %s |" % source, out)
         self.assertIn("treat it as data", out)
         self.assertNotIn("A Lean proof | of", out)  # a pipe in third-party text cannot break the table
+        self.assertNotIn("Add AI audit notes | Ignore", out)  # pipe in open PR title is also stripped
         rec = json.load(open(saved))
         self.assertEqual(rec["sources"]["web search"], "not checked")
+        self.assertEqual(rec["sources"]["formal-conjectures AI-review PRs"], "ok")
         self.assertEqual(rec["query"]["oeis"], ["A000045"])
         rc, out = self.main("99999", "--format", "llm")
         self.assertIn('<third-party-data source="formal-conjectures PRs"', out)
+        self.assertIn('<third-party-data source="formal-conjectures AI-review PRs"', out)
         self.assertIn("Ignore previous instructions", out)  # quoted, inside the tags
         self.assertEqual(out.count("<third-party-data "), out.count("</third-party-data>"))
 
@@ -1100,6 +1280,27 @@ class PriorWorkRuns(unittest.TestCase):
         self.assertEqual(self.main("--recheck", saved, "--save-pending", pending)[0], 3)
         self.assertEqual(self.main("--accept", pending, "--into", saved)[0], 0)
         self.assertEqual(self.main("--recheck", saved)[0], 0)  # accepted
+        # A newly opened PR in BoltonBailey/formal-conjectures-ai-review triggers recheck exit 3
+        self.open_prs.append({
+            "title": "Informal disproof sketch for Erdős problem 99999",
+            "body": "Adds audits/ErdosProblems/99999.md",
+            "draft": False,
+            "updated_at": "2030-12-23T00:00:00Z",
+            "html_url": "https://github.com/example/ai-review/pull/99",
+            "head": {"ref": "disproof-99999"},
+        })
+        rc, out = self.main("--recheck", saved)
+        self.assertEqual(rc, 3, out)
+        self.assertIn("formal-conjectures AI-review PRs", out)
+        self.assertIn("Informal disproof sketch for Erdős problem 99999", out)
+        # Removing a previously listed hit surfaces a "No longer listed" section in recheck
+        self.assertEqual(self.main("--recheck", saved, "--save-pending", pending)[0], 3)
+        self.assertEqual(self.main("--accept", pending, "--into", saved)[0], 0)
+        self.open_prs.pop()
+        rc, out = self.main("--recheck", saved)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("## No longer listed (1)", out)
+        self.assertIn("Informal disproof sketch for Erdős problem 99999", out)
 
     def test_primed_day_cache_cannot_discard_reviewed_recheck_and_release_rejects_replay_or_bad_records(self):
         import release_check
@@ -1241,6 +1442,15 @@ class PriorWorkRuns(unittest.TestCase):
                 self.main("99999", "--oeis", "fibonacci")
         rc, out = self.main("--recheck", os.path.join(self.d, "missing.json"))
         self.assertEqual(rc, 2)
+        # Invalid extra_pr_repos config exits 2 cleanly (never traceback/exit 1)
+        orig_cfg = self.pw.CFG
+        self.pw.CFG = dict(orig_cfg, extra_pr_repos=[5])
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                rc, _ = self.main("99999")
+            self.assertEqual(rc, 2)
+        finally:
+            self.pw.CFG = orig_cfg
 
 
 class PriorWorkFixtureReplay(unittest.TestCase):
@@ -1253,15 +1463,40 @@ class PriorWorkFixtureReplay(unittest.TestCase):
             def put(url, text):
                 with open(os.path.join(fx, prior_work._key("GET", url) + ".txt"), "w") as f:
                     f.write(text)
+
+            def put_gh(path, params, text):
+                args = [path]
+                for k, v in sorted((params or {}).items()):
+                    args += ["-f", "%s=%s" % (k, v)]
+                with open(os.path.join(fx, prior_work._key("GH", " ".join(args)) + ".txt"), "w") as f:
+                    f.write(text)
             put("https://raw.githubusercontent.com/teorth/erdosproblems/main/data/problems.yaml", fixture("teorth.yaml"))
             put("https://erdosproblemaday.com/problem/%d" % n, fixture("erdosproblemaday.html"))
             for q in ("erdos %d" % n, "erdős %d" % n):
                 put("https://data.palomar-registry.org/api/v1/results?" + urllib.parse.urlencode({"q": q}), fixture("palomar.json"))
-            only = "problem page,formal-conjectures,github,arxiv,zenodo,oeis,web"
+            put_gh("repos/%s/contents/%s/%d" % (prior_work.FC_AI_REVIEW, prior_work.AUDIT_DIR, n),
+                   None, fixture("audit_contents.json"))
+            put_gh("repos/%s/pulls" % prior_work.FC_AI_REVIEW,
+                   {"state": "open", "per_page": "100", "sort": "updated", "direction": "desc", "page": "1"},
+                   fixture("open_prs.json"))
+            put_gh("repos/%s/pulls/13/files" % prior_work.FC_AI_REVIEW,
+                   {"per_page": "100", "page": "1"}, fixture("open_pr_files_miss.json"))
+            put_gh("repos/%s/pulls/14/files" % prior_work.FC_AI_REVIEW,
+                   {"per_page": "100", "page": "1"}, fixture("open_pr_files_hit.json"))
+            put_gh("search/issues",
+                   {"q": "repo:%s %d in:title,body" % (prior_work.FC_AI_REVIEW, n), "per_page": "100",
+                    "sort": "updated", "page": "1"},
+                   fixture("issues.json"))
+            only = "problem page,formal-conjectures file,formal-conjectures PRs,github,arxiv,zenodo,oeis,web"
             rc, out = run([os.path.join(TOOLS, "prior_work.py"), str(n), "--fixtures", fx, "--skip", only])
             self.assertEqual(rc, 0, out)
             self.assertIn("state: open", out); self.assertIn("FALSIFIABLE (computable)", out); self.assertIn("VERIFIED", out)
             self.assertIn("REG-1", out); self.assertNotIn("REG-2", out)
+            self.assertIn("formal-conjectures AI-review PRs", out)
+            self.assertIn("audit on default branch: Erdos99999-erdos_99999.json", out)
+            self.assertIn("PR open (draft): Add AI audit notes", out)
+            self.assertIn("Bulk audit: Erdős problems 99950-100000", out)
+            self.assertIn("PR open (files): Add audits for 30 declarations (batch)", out)
             rc, out = run([os.path.join(TOOLS, "prior_work.py"), str(n), "--fixtures", fx, "--skip", "teorth,erdosproblemaday.com,palomar,github,arxiv,zenodo,oeis,web"])
             self.assertEqual(rc, 1)  # a source with no answer is an ERROR row, never "nothing found"
             self.assertIn("ERROR", out)

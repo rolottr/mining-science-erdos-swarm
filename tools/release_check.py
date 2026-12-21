@@ -285,7 +285,7 @@ def expected_sources(rec):
         make = prior_work.CATALOGUES.get(q.get("catalogue", "erdos"))
         if not make or "problem" not in q:
             return []
-        return [s for s in make(q, dict(prior_work.CFG, statement_repos=[], extra_github_repos=[])) if s != "web search"]
+        return [s for s in make(q, dict(prior_work.CFG, statement_repos=[], extra_github_repos=[], extra_pr_repos=[], audit_dirs={})) if s != "web search"]
     except Exception:  # noqa: BLE001 - a record this version cannot interpret is judged on what it contains
         return []
 

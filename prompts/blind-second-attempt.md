@@ -7,7 +7,7 @@ author's verdict or anyone's summary. Follow `skills/blind-review`.
 
 ## Inputs (common blind review packet, pinned)
 
-Include all seven items below as pinned copies in your workdir (never paths into someone else's worktree, and
+Include all eight items below as pinned copies in your workdir (never paths into someone else's worktree, and
 never include the author's verdict, summaries, prior reviews, or narrative chat history):
 
 1. **Statement & catalogue text:** `<file>` at `<commit>`, plus the catalogue problem wording.
@@ -17,6 +17,7 @@ never include the author's verdict, summaries, prior reviews, or narrative chat 
 5. **Gate / bridge or cross-check evidence:** `tools/lean_gate.py` output (if Lean) or `tools/crosscheck.py` output and shared trusted base (if computer-assisted).
 6. **Lemma-map dependency snapshot:** exact premises and earned/derived statuses from `tools/lemma_map.py status research/maps/<problem>_map.tsv`.
 7. **Dated prior-work table:** `<research/prior_work/N.md>`.
+8. **Gate-0 evidence:** `gate0_receipt.json` (or `receipt.json`/transcript) and `constants.json` (if present); **re-execute** the verifier yourself outside the author's directory (`python3 tools/packet_gate.py run --script <frozen>/verify.py --out /tmp/reviewer_receipt.json --timeout 10 --mem 2G`), compare `stdout_sha256` against the author's receipt, and run `python3 tools/packet_gate.py check --packet-dir <frozen>` — a FAIL, non-zero exit, or hash mismatch is an objection (`check --packet-dir` alone binds receipt bytes to the script on disk and does not re-execute).
 
 ## Your task
 

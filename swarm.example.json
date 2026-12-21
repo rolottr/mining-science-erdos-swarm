@@ -81,9 +81,11 @@
     "min_interval_seconds": {"www.erdosproblems.com": 3},
     "statement_repos": [],
     "extra_github_repos": [],
+    "extra_pr_repos": [],
+    "audit_dirs": {"BoltonBailey/formal-conjectures-ai-review": "audits/FormalConjectures/ErdosProblems"},
     "web_search_cmd": null,
     "max_age_days": 3,
-    "_note": "statement_repos: other Lean statement collections (owner/name) whose issues and pull requests are searched like formal-conjectures. web_search_cmd: a command template with {query} that prints JSON lines {\"title\", \"url\", \"date\"} (see tools/web_search.py and tools/web_search.md). max_age_days: how old a saved search may be before release_check.py refuses.",
+    "_note": "statement_repos: other Lean statement collections (owner/name) whose indexed issues and pull requests are searched like formal-conjectures. extra_pr_repos: additional public audit or contribution repos (owner/name) whose paginated live open PRs (with changed-file-path matching for batch PRs) and PR/issue history are searched alongside BoltonBailey/formal-conjectures-ai-review. audit_dirs: optional map of owner/name -> default-branch per-problem audit directory probed via contents/<dir>/<N>. web_search_cmd: a command template with {query} that prints JSON lines {\"title\", \"url\", \"date\"} (see tools/web_search.py and tools/web_search.md). max_age_days: how old a saved search may be before release_check.py refuses.",
     "user_agent": "mining-science-prior-work/0.1 (+https://github.com/rolottr/mining-science-erdos-swarm)"
   }
 }

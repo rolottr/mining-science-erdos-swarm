@@ -145,8 +145,21 @@ idle. Two architectural patterns remove that bottleneck:
   reviews on frozen packets), **Compute** (bounded calibrated searches), and **Lean** (upstream bridges,
   serialized builds, and `lean_gate.py`).
 
-## Focus-and-Conserve steering, stand-down, and workspace hygiene
+## Focus-and-Conserve steering, pruning, stand-down, and workspace hygiene
 
+- **Architecture-Freeze Before Lean, Dominance Pausing, and Tiered Review:** follow
+  `skills/swarm-coordinator`, `skills/stop-rule`, and `skills/blind-review` — wait until Gate 0
+  (`tools/packet_gate.py check`) and one fast-fail cross-family architecture review clear before launching
+  multi-seat Lean formalization (early `statement-check` bridges remain exempt;
+  [premature formalization of an unsettled architecture](../lessons/process-failure-modes.md#premature-formalization-of-an-unsettled-architecture));
+  pause backup routes once a dominant route clears Gate 0 and Gate 1 with an order-of-magnitude wider verified
+  margin and keep one active revision branch
+  ([dual-branch revision collisions](../lessons/process-failure-modes.md#dual-branch-revision-collisions)); and
+  converge final multi-family reviews on the exact same frozen digest.
+- **Measure efficiency gains (`tools/efficiency.py`):** track seat-hours, kept-vs-discarded ratio, and (when
+  optional `--stage`/`--route`/`--outcome` columns are logged via `tools/attempts.py add`) review rework rounds
+  per verified result, premature-Lean ratio, and before/after rollout deltas with
+  `python3 tools/efficiency.py --attempts research/attempts.tsv [--seats-dir runs/] [--compare-split YYYY-MM-DD]`.
 - **Focus-and-Conserve quota reallocation:** when remaining frontier quota tightens or a target enters final
   closure, pause automated breadth refills and park lower-priority queues (do not backfill parked queues onto
   another provider unless the lead explicitly permits it). Concentrate frontier high-effort seats on 1–2 priority
