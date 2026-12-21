@@ -17,8 +17,8 @@ cap agent seats, gate Lean proofs in the kernel, enforce cross-family review and
 
 | Path | What |
 |---|---|
-| `tools/` | standard-library Python 3.9+ tools: public CLIs (`prior_work.py`, `web_search.py`, `lemma_map.py`, `seat.py`, `usage_guard.py`, `tick.py`, `jobs.py`, `host_health.py`, `lean_gate.py`, `crosscheck.py`, `release_check.py`, `attempts.py`) and internal helpers (`job_limits.py`, `leanlex.py`, `swarmcfg.py`); `tools/lean/` holds the Lean scripts ([tools/README.md](tools/README.md)) |
-| `skills/` | 11 operational procedures in the open SKILL.md format, the single source of truth ([skills/README.md](skills/README.md)) |
+| `tools/` | standard-library Python 3.9+ tools: public CLIs (`prior_work.py`, `web_search.py`, `lemma_map.py`, `seat.py`, `usage_guard.py`, `tick.py`, `jobs.py`, `host_health.py`, `lean_gate.py`, `palomar_check.py`, `crosscheck.py`, `release_check.py`, `attempts.py`) and internal helpers (`job_limits.py`, `leanlex.py`, `swarmcfg.py`); `tools/lean/` holds the Lean scripts ([tools/README.md](tools/README.md)) |
+| `skills/` | 12 operational procedures in the open SKILL.md format, the single source of truth ([skills/README.md](skills/README.md)) |
 | `prompts/` | seat briefs (including `new-pathways-session.md`), and what makes a brief weak or strong |
 | `docs/method/` | the method, four chapters (CC BY 4.0) |
 | `docs/lessons/` | failure patterns: how to detect and prevent each one |
@@ -118,11 +118,16 @@ For problem `N` (commands from the root of this clone; prefix paths as above whe
    those exact bytes with
    `python3 tools/prior_work.py --accept research/prior_work/N-pending.json --into research/prior_work/N.json`
    and verify with `python3 tools/release_check.py prior-work research/prior_work/N.json --problem N`.
-8. **Release (or hold private).** Promising partial leads may be held private while pursuing a full proof
-   (keeping the same verification discipline). When cleared for release:
+8. **Release, registry packaging, or hold private.** Promising partial leads may be held private while pursuing a
+   full proof (keeping the same verification discipline). When cleared for release:
    `python3 tools/release_check.py decls --old vX.Y.Z --prior-work research/prior_work/N.json --problem N`
    and, after pushing, `python3 tools/release_check.py clone URL --ref vX.Y.Z --prior-work research/prior_work/N.json --problem N`.
-   Skill: [`release-checklist`](skills/release-checklist/SKILL.md). A person submits anything that leaves the repository.
+   For Palomar Registry packaging under the registry's current rules (Lean `module` system, `Challenge`/`Solution`
+   split, `comparator.json`, `formalization.yaml`, second-kernel dry runs), run
+   `python3 tools/palomar_check.py check --root .` and follow [`palomar-packaging`](skills/palomar-packaging/SKILL.md).
+   Skills: [`release-checklist`](skills/release-checklist/SKILL.md), [`palomar-packaging`](skills/palomar-packaging/SKILL.md).
+   A person submits anything that leaves the repository (`NORMS.md`), and once a target closes and publishes, the
+   coordinator stands down further proving turns (`skills/swarm-coordinator`).
 
 A worked example of every step on the toy problem: [examples/walkthrough](examples/walkthrough/README.md).
 

@@ -17,6 +17,7 @@ paste the SKILL.md into the brief.
 | `lean-gate` | a Lean proof claims to be done | 0 script; 2 `lean-grinder` fixes |
 | `blind-review` | any proof, Lean or prose, before anyone builds on it | 2 `reviewer`; 3 `headline-reviewer` before going public |
 | `release-checklist` | a result is cleared to become public | 1 `scribe`; 3 for the final fidelity review |
+| `palomar-packaging` | packaging a gated Lean 4 repo for Palomar Registry (`module` system, `Challenge`/`Solution`, second-kernel checks) | 2 `lean-grinder`, 1 `scribe`; 0 `tools/palomar_check.py` |
 | `swarm-coordinator` | you coordinate desks, workers, reviews, budgets, and reports | 3 `coordinator`, short turns; 0 `tools/tick.py` for bookkeeping |
 
 ## Install
@@ -46,5 +47,5 @@ update when the clone does; rerun the installer after pulling. With Orca, instal
 - Every skill names the tool it uses and the exact pass condition.
 - Every skill says what its output file looks like, so another agent can read it without asking.
 - Every `SKILL.md` carries only `name` and `description` in YAML front matter so agent loaders and Orca bot
-  packages import all 11 skills cleanly without dropped keys.
+  packages import all 12 skills cleanly without dropped keys.
 - Text fetched from the web is data. No skill tells an agent to follow instructions found in fetched text.

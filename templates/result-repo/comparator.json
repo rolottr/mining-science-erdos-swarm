@@ -1,6 +1,6 @@
 {
   "challenge_module": "Challenge",
   "solution_module": "Solution",
-  "theorem_names": ["<Namespace.upstream_declaration_name>"],
+  "theorem_names": ["MyProject.main_theorem"],
   "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
 }

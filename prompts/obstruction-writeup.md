@@ -34,3 +34,10 @@ literature as a barrier? Cite if so.>
 ```
 
 Then add one attempt-log row with result `refuted` or `open` and `--kept no`, pointing at the note.
+
+## Before finishing
+
+Commit your deliverables, scripts, notes, and attempt-log rows on your private branch and report the commit SHA
+(never put private material or local paths into public repositories). Leave the worktree and review packets intact
+for collection; the coordinator removes idle worktrees and disposable build files only after merge/archive and
+completed reviews.

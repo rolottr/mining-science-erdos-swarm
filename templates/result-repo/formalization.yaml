@@ -18,6 +18,11 @@ classification:
   msc2020: ["<code>"]
 
 sources:
+  # For an original proof (not formalizing an existing paper), include an `original-proof` entry with
+  # `relationship: "other"`, and use `background` or `other` for all reference entries below.
+  - title: "<Original proof title>"
+    type: "original-proof"
+    relationship: "other"
   - title: "Erdős Problem #<N>"
     type: "web discussion"
     location: "https://www.erdosproblems.com/<N>"
@@ -33,6 +38,9 @@ sources:
     license: "Apache-2.0"
     note: "Source of the formal statement <declaration>, pinned at <commit>."
   # Add every paper or repository whose proof or code you used, with relationship and licence.
+
+repository:
+  role: "substantive-development"
 
 status:
   scope: >-
@@ -52,8 +60,8 @@ automation:
 
 fidelity:
   divergences: >-
-    <Differences between the upstream statement and the Lean statement, or "none: kernel-checked bridge in
-    UpstreamCheck.lean".>
+    <Differences between the upstream statement and the Lean statement, or none: kernel-checked bridge in
+    UpstreamCheck.lean.>
 
 review:
   status: "<self-assessed | reviewed>"

@@ -1,0 +1,23 @@
+# Advisory preflight workflow template for the Palomar Registry.
+# Copy to `.github/workflows/palomar-preflight.yml`, verify the registry's current
+# workflow schema and pinned commit SHA, and fill in the placeholders below.
+# A human pushes the workflow, triggers runs, and submits registry entries (NORMS.md).
+name: Palomar Mechanical Preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  palomar-preflight:
+    uses: PalomarRegistry/PalomarSubmission/.github/workflows/submission.yml@<PINNED_COMMIT_SHA>
+    with:
+      repository: ${{ github.repository }}
+      commit: ${{ github.sha }}
+      pipeline_commit: <PINNED_COMMIT_SHA>
+      request_id: <12_char_id>
+      mode: full
+      execution_profile: <execution_profile>
+      options: '{"comparator_config_path":"comparator.json","authorization_relationship":"<relationship_label>"}'

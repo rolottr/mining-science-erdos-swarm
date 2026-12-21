@@ -34,3 +34,10 @@ Next
 - Short. If it does not fit on one screen, it is too long.
 - Ask before: any registry entry, upstream pull request, public post, spending beyond the agreed budget,
   dropping a target the reader chose.
+
+## Before finishing
+
+Commit your deliverables, scripts, notes, and attempt-log rows on your private branch and report the commit SHA
+(never put private material or local paths into public repositories). Leave the worktree and review packets intact
+for collection; the coordinator removes idle worktrees and disposable build files only after merge/archive and
+completed reviews.

@@ -1,0 +1,9 @@
+NOTICE
+
+This repository contains formalizations and/or restated problem statements derived from:
+- Upstream statement collection: <upstream repository URL>, pinned at commit <commit SHA>,
+  licensed under Apache-2.0.
+- Original problem attribution: <problem catalogue entry and paper citation>.
+
+Replace all angle-bracket placeholders before publishing, and list every third-party source
+whose definitions, statements, or code are restated or adapted here along with its license.

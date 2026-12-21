@@ -14,6 +14,17 @@ the skill instead of repeating it. Fill the `<...>` fields; delete what does not
 
 Tiers and roles are defined in `docs/method/03-seats-and-budget.md` and in `swarm.example.json`.
 
+Include this standard handoff block in every worker brief (including custom briefs):
+
+```markdown
+## Before finishing
+
+Commit your deliverables, scripts, notes, and attempt-log rows on your private branch and report the commit SHA
+(never put private material or local paths into public repositories). Leave the worktree and review packets intact
+for collection; the coordinator removes idle worktrees and disposable build files only after merge/archive and
+completed reviews.
+```
+
 ## A weak brief and a strong one
 
 The pair below is a made-up example. "Problem P" is an invented statement about two invented functions:

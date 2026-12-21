@@ -26,11 +26,15 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: make test
       - run: make demo
-      - name: smoke-test install_skills.sh (all 11 skills)
+      - name: palomar_check self-test and result-repo template check
+        run: |
+          python3 tools/palomar_check.py check --self-test
+          python3 tools/palomar_check.py check --root templates/result-repo --allow-placeholders
+      - name: smoke-test install_skills.sh (all 12 skills)
         run: |
           tmp=$(mktemp -d)
           sh scripts/install_skills.sh copy "$tmp"
-          for s in blind-review check-first counterexample-hunt lean-gate lemma-map new-pathways prior-work-search release-checklist statement-check stop-rule swarm-coordinator; do
+          for s in blind-review check-first counterexample-hunt lean-gate lemma-map new-pathways palomar-packaging prior-work-search release-checklist statement-check stop-rule swarm-coordinator; do
             test -f "$tmp/.claude/skills/$s/SKILL.md"
             test -f "$tmp/.agents/skills/$s/SKILL.md"
           done

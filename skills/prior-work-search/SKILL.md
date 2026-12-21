@@ -22,9 +22,11 @@ and blog posts. Search before you prove, and search again before you publish.
 1. **Before assigning any agent** to a problem, including a "quick" sub-goal or a lemma. The saved search goes
    into the brief.
 2. **Before any novelty wording**: "new", "first", "unclaimed", "no earlier", "open" in anything public.
-3. **Right before release**: a recheck against the saved search, so everything new since then is read. A
-   recheck (and a watch) asks every source again and never reads the cache or same-day cache; a plain search
-   reads answers cached in the last 12 hours unless given `--refresh`.
+3. **Right before release (and again on packaging day):** a recheck against the saved search, so everything new
+   since then is read. Outside repositories and registry entries can appear within hours of a release or during
+   registry packaging, so re-run GitHub repository/code search (`erdos-<N>`, `erdos_<N> language:Lean`) and
+   registry search on packaging day too. A recheck (and a watch) asks every source again and never reads the cache
+   or same-day cache; a plain search reads answers cached in the last 12 hours unless given `--refresh`.
    `tools/release_check.py` refuses a release whose saved search is older than `prior_work.max_age_days`
    (default 3) unless a reason is given with `--allow-stale`, refuses a search in which a source failed
    unless a reason is given with `--allow-partial`, and always refuses replay/fixture records or searches
@@ -71,9 +73,11 @@ For targets active for weeks, add them to a targets file and run `--watch` on a 
    own words, and how it relates to the target (same statement, weaker, stronger, different variant, unrelated).
    Do not judge whether it is correct.
 
-3. **Search what the script does not cover**, by hand, within the time box: the references of the main papers,
-   `erdosproblemaday.com/submissions` (for recent reader submissions across problems and related numbers), the
-   problem's discussion thread if the site has one (read only), and the names of people known to work on it.
+3. **Search what the script does not cover**, by hand, within the time box: the references and "cited by" lists
+   of the main papers your packet cites (recent deposits often appear only via citing lists), the leading digits
+   of any numerical bound being claimed, `erdosproblemaday.com/submissions` (for recent reader submissions across
+   problems and related numbers), the problem's discussion thread if the site has one (read only), and the names
+   of people known to work on it.
 
 4. **Record a verdict** under the script's table in `research/prior_work/N.md`:
 
@@ -142,7 +146,10 @@ flow above.
   supports. List failed sources under "Not checked".
 - **Throttle.** Do not lower the script's delays; do not run it in a loop over a whole catalogue. Use the cache.
 - **No correctness judgments about others' work** in anything public. "Claimed" is a description, not a verdict
-  on whether the claim is right.
+  on whether the claim is right. If an outside source claims a stronger numerical record, credit it prominently and
+  narrow your own claim strictly to what your verification establishes (e.g. strongest kernel-verified bound). If
+  an outside source publishes an unchecked complete proof claim, record it factually as an unchecked claim and
+  withdraw any "remains open" wording.
 
 ## Output
 

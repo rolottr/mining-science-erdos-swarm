@@ -176,3 +176,24 @@ when "novel" ideas reproduce known barriers under new names.
 **Prevent.** Use an informed **5-Line Banned-Graveyard Card** (`skills/new-pathways` Phase 1) listing the bare
 statement, exact frontier, and named dead methods with their failure witnesses, and reject any candidate
 pathway that does not explicitly explain which obstruction it bypasses and why.
+
+## Transferred sign-off across diverging drafts
+
+**What it looks like.** A blind review sign-off obtained on one revision is treated as covering a later repair or
+a separate parallel draft whose files differ.
+
+**Detect.** Compare the exact commit SHA or file digest recorded in every review against the release commit.
+
+**Prevent.** Freeze every repair as a new revision, require independent families to converge on `no objection` on
+the exact same frozen digest (`skills/blind-review`), and never transfer sign-off across diverging drafts.
+
+## Unverified external citations
+
+**What it looks like.** A proof invokes a theorem, constant, or range from a published paper with a misremembered
+hypothesis, constant, or threshold.
+
+**Detect.** Check every external theorem number, hypothesis, constant, and range directly against the published
+source text before treating the step as established.
+
+**Prevent.** Make source-text verification of every cited external theorem an explicit step of blind review
+(`skills/blind-review`) before calling a proof complete.

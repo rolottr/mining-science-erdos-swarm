@@ -65,3 +65,10 @@ an immediate small-case falsifier.
 - Provisional candidate entries in `research/maps/<problem>_map.tsv` (validated with `tools/lemma_map.py validate`);
 - On kill-switch retirement: `research/obstructions/<problem>.md`;
 - Attempt-log rows (`tools/attempts.py add`) for every killed, reformulated, and surviving pathway.
+
+## Before finishing
+
+Commit your deliverables, scripts, notes, and attempt-log rows on your private branch and report the commit SHA
+(never put private material or local paths into public repositories). Leave the worktree and review packets intact
+for collection; the coordinator removes idle worktrees and disposable build files only after merge/archive and
+completed reviews.

@@ -145,6 +145,25 @@ idle. Two architectural patterns remove that bottleneck:
   reviews on frozen packets), **Compute** (bounded calibrated searches), and **Lean** (upstream bridges,
   serialized builds, and `lean_gate.py`).
 
+## Focus-and-Conserve steering, stand-down, and workspace hygiene
+
+- **Focus-and-Conserve quota reallocation:** when remaining frontier quota tightens or a target enters final
+  closure, pause automated breadth refills and park lower-priority queues (do not backfill parked queues onto
+  another provider unless the lead explicitly permits it). Concentrate frontier high-effort seats on 1–2 priority
+  targets and shift routine packaging, drafting, and first-pass audits to secondary model families capped at their
+  stable concurrency limit.
+- **Immediate research stand-down on closure or parking:** once a target closes and its release is published (or
+  when the lead explicitly parks the target), stop further proving turns and superseded parallel drafts while
+  letting any pending blind reviews and release-day prior-work checks finish. Designate one release coordinator
+  (`skills/swarm-coordinator`) to prevent duplicate submissions.
+- **Provider throttling recovery:** respect each provider's stable concurrency cap (`max_concurrent` in
+  `swarm.json`). When a provider throttles or a session exhausts mid-turn, cap concurrent slots, stop the stuck
+  session cleanly, and start a fresh session reading the saved artifacts.
+- **Commit before finishing and safe worktree cleanup:** every worker commits meaningful deliverables on its
+  private branch before finishing and leaves its worktree and review packets intact (`prompts/README.md`). Only
+  after deliverables are merged or archived and all reviews and decisions are complete does the coordinator remove
+  idle worktrees (`git worktree remove` + `git worktree prune`) and delete disposable build or staging directories.
+
 ## Counterexample search
 
 Every target gets a calibrated search for counterexamples next to the proving seats, on CPUs, not in model seats:

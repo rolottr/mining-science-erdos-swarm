@@ -32,16 +32,21 @@ link). Skeleton repository: `templates/result-repo/`.
       preliminary releases without completed proof review must label the result `"claimed"` / `"preliminary"` and
       list the missing review explicitly at the top).
 - [ ] Prior-work recheck run **today** against the saved search (`skills/prior-work-search` using
-      `--save-pending` and `--accept`): every new hit read, verdict updated, reviewed bytes promoted;
-      `release_check.py prior-work research/prior_work/N.json --problem N` passes. The README's Prior work
-      section lists what overlaps and is dated.
-- [ ] README has: theorem in words and Lean; **What is not claimed**; evidence labels on the three axes; **Prior
-      work**; **How to verify** (one command); **AI involvement** (families, roles, human checks); licence.
+      `--save-pending` and `--accept`, including bound-digit and citing-list checks for numerical bounds): every
+      new hit read, verdict updated, reviewed bytes promoted; `release_check.py prior-work research/prior_work/N.json --problem N`
+      passes. The README's Prior work section lists what overlaps and is dated; any stronger external numerical
+      record is credited prominently without judging correctness, and any unchecked complete claim is recorded
+      factually (withdrawing "remains open").
+- [ ] README has: theorem in words and Lean; **What is not claimed** (clearly separating unconditional theorems
+      from conditional ones in every lead sentence); evidence labels on the three axes; **Prior work**; **How to
+      verify** (one command); **AI involvement** (families, roles, human checks); licence.
       Check from a result repository: `python3 "$SWARM_TOOLS/../scripts/lint_docs.py" --result-readme README.md`
       (or `python3 scripts/lint_docs.py --result-readme README.md` inside the toolkit clone).
 - [ ] First lines say "preliminary" and which checks were done and which were not.
-- [ ] Author fields use the publishing account's own name or handle; no personal e-mail unless the person chose to
-      publish one.
+- [ ] Authorship and metadata consistency verified across `README.md`, `CITATION.cff`, `NOTICE`,
+      `formalization.yaml`, and every commit (`git log --format='%an <%ae> | %cn <%ce>' | sort -u`): use the
+      publishing lead's intended author name or handle everywhere, with no personal e-mail unless the person chose
+      to publish one.
 - [ ] `verify.sh` passes from a fresh clone of the pushed tag:
       `release_check.py clone URL --ref vX.Y.Z --prior-work research/prior_work/N.json --problem N`.
 
@@ -60,11 +65,17 @@ link). Skeleton repository: `templates/result-repo/`.
       labels, limits and trusted base; `python3 "$SWARM_TOOLS/../scripts/lint_docs.py" --results FILE` passes
       (or `python3 scripts/lint_docs.py --results FILE` inside the toolkit clone).
 
+- [ ] Post-publication audit follow-ups (authorship, citation precision, scope wording, upstream bridge notes):
+      patch cleanly on `main` with a visible dated correction note rather than rewriting published tags.
+
 ## Registries, trackers and upstream (human only)
 
-- [ ] Agent prepares the draft (Palomar `formalization.yaml`, formal-conjectures pull request text, and
-      optionally a submission draft for `erdosproblemaday.com/submit`).
-- [ ] A human reads each draft and submits it. No agent submits on its own.
+- [ ] One release coordinator (`skills/swarm-coordinator`) checks for existing submissions before each outward
+      action to prevent duplicate submissions.
+- [ ] Agent prepares the draft (for Palomar Registry, follow `skills/palomar-packaging` and verify with
+      `tools/palomar_check.py check --root .`; plus formal-conjectures pull request text and optional submission
+      draft for `erdosproblemaday.com/submit`).
+- [ ] A human reads each draft and submits it. No agent submits on its own (`NORMS.md`).
 - [ ] The venue's current rules were read today (see `NORMS.md`). Note that `erdosproblemaday.com/submit` is an
       optional fast-turnaround AI-assisted audit/tracker for full solutions, verified partial results, and
       expositions — not human peer review — and complements rather than replaces Lean kernel checks, registries,

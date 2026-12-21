@@ -160,6 +160,13 @@ review often enough that a seat's "proved" means "claimed" until someone else ha
 
 For prose proofs without Lean, the bar for the word "proved" is three families plus a human mathematician.
 
+**Multi-round convergence and citation checks.** When reviewers raise objections on a frozen packet, repair on a
+new frozen revision (never mutating the reviewed revision in place) and re-run finite self-test checks plus
+cross-family blind review until independent families converge on `no objection` on the exact same frozen digest.
+Never transfer a sign-off from one packet to a separate parallel draft whose files differ. Whenever a proof relies
+on an external theorem, constant, or range from a published paper, verify the exact statement, hypotheses, and
+numbers against the published source.
+
 ## 5. Computer-assisted results and the trusted base
 
 Some results rest on programs (exhaustive enumeration, LP certificates). Two rules:

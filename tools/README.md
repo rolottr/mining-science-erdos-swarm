@@ -18,6 +18,7 @@ GitHub checks in `prior_work.py` require an authenticated GitHub CLI (`gh auth s
 | `jobs.py` | `ssh`/`tail`/`ps` polling loops and uncapped background runs | `jobs.py submit hunt --cpus 0-5 --mem 8G --wall 3600 -- python3 search.py`, then one `jobs.py wait hunt`; add `--lock /abs/path/to/lean.lock` to serialize Lean/Lake builds | 0 ok, 1 failed, 2 lost, 124 timeout |
 | `host_health.py` | ad-hoc `free`/`dmesg` checks that halt on confined cgroup OOMs or tiny nonzero PSI | `host_health.py check --min-avail-gib 12 --max-load 17`; `host_health.py monitor --interval 10`; `host_health.py classify-oom --bounded --before 0 --now 1 journal.jsonl` | 0 healthy / confined-only, 1 host stop, 2 unreadable/usage |
 | `lean_gate.py` | grepping for `sorry`, `#print axioms` by hand, comparing statements by eye | `lean_gate.py --module Pkg.Main --theorem Pkg.main --bridge Pkg.UpstreamCheck:Pkg.UpstreamCheck.matches_upstream --bridge-target Upstream.erdos_N` | 0 pass, 1 fail, 2 usage |
+| `palomar_check.py` | hand-checking Lean `module` headers, `Challenge`/`Solution` statement & restated-def identity, `formalization.yaml` contract, and comment-safe `*_thm` renames | `palomar_check.py check --root .`; `palomar_check.py check --self-test`; `palomar_check.py rename --root . --from OLD --to NEW --apply` | 0 pass, 1 findings / 0 matches, 2 usage |
 | `crosscheck.py` | reading two programs' outputs side by side | `crosscheck.py --a './count_a 11' --b './count_b 11' --normalize sorted` | 0 agree, 1 differ (or both empty, unless --allow-empty), 2 a side failed |
 | `release_check.py` | release-day checks by hand: stale prior-work searches, before/after declaration dumps, public-clone checks | `release_check.py prior-work research/prior_work/N.json --problem N`; `release_check.py decls --old v1.2.0 --prior-work FILE --problem N`; `release_check.py clone URL --ref v1.3.0 --prior-work FILE --problem N` | 0 pass, 1 fail, 2 usage |
 | `attempts.py` | an attempt log nobody read | `attempts.py show --file research/attempts.tsv --problem N --all` before every attempt | 0, 1 on invalid rows |
@@ -26,7 +27,9 @@ GitHub checks in `prior_work.py` require an authenticated GitHub CLI (`gh auth s
 
 - `job_limits.py`: bounded-job supervisor copied into each job directory by `jobs.py`.
 - `swarmcfg.py`: shared `swarm.json` loader and role/family resolver imported by `seat.py`, `usage_guard.py`, `tick.py`, and `jobs.py`.
-- `leanlex.py`: Lean lexer shared by `lean_gate.py`'s source scan and `release_check.py`'s text aid (comments, nested comments, strings, raw strings, character literals and «quoted» names), so a comment marker inside a string cannot hide code from either.
+- `leanlex.py`: Lean lexer shared by `lean_gate.py`'s source scan, `release_check.py`'s text aid, and
+  `palomar_check.py`'s header/statement/rename checks (comments, nested comments, strings, raw strings, character
+  literals and «quoted» names), so a comment marker inside a string cannot hide code or corrupt renames.
 - `lean/GateAudit.lean` and `lean/DeclsDump.lean`: Lean scripts run by `lean_gate.py` and `release_check.py` using the toolchain's own `lean`.
 
 ## Bounded jobs, CPU partitioning, and Lean serialization
@@ -91,6 +94,9 @@ Passing `--mem` or `--wall` enables the shared supervisor in `tools/job_limits.p
 - `prior_work.py` searches; it does not judge. A hit is a lead to read, not a verdict on someone's work,
   and an empty or failed source is never evidence of novelty. It covers the sources listed in its `--help`;
   mailing lists, talks and private communication are not covered.
+- `palomar_check.py` is an offline static preflight only: it does not run Lean kernel elaboration, `leanchecker`,
+  `lake comparator`, or second-kernel replay (`con-ron`/`nanoda`). Run `tools/lean_gate.py` and `lake comparator`
+  for kernel verification.
 - `crosscheck.py` compares canonical output bytes only. It cannot prove that the two programs are independent,
   that they checked the stated quantified domain, or that an exhaustion claim holds. Two programs that share a
   generator, solver, or idea can agree and both be wrong: compare canonical witness bytes and per-condition

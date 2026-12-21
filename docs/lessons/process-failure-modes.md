@@ -194,3 +194,54 @@ an agent wrapper or IDE update regenerates `hooks.json`, quietly burning quota o
 **Prevent.** Register the hook path and expected marker in `usage.hook_check` in `swarm.json` so
 `tools/usage_guard.py guard` warns immediately whenever the hook file is missing or overwritten, alongside
 `banned_models` in `swarm.json`.
+
+## Stale parallel work continuing after closure or pivot
+
+**What it looks like.** One branch closes a problem and publishes, or the lead pivots to Focus-and-Conserve mode,
+while parallel proving turns, alternative drafts, or automatic refill loops keep burning frontier quota on
+superseded revisions or duplicate submissions.
+
+**Detect.** Compare running seats and active automations against the current priority list and published tags.
+
+**Prevent.** Issue an immediate **research stand-down** for further proving turns and superseded drafts once a
+target closes and publishes (or when the lead parks it), letting pending reviews and release-day checks finish;
+pause automated breadth refills during Focus-and-Conserve pivots (do not backfill parked slots onto another
+provider unless the lead permits it); and use one release coordinator (`skills/swarm-coordinator`).
+
+## Metadata drift across release files
+
+**What it looks like.** Release scripts or local git configs inject a wrong author name or unintended email into
+`CITATION.cff`, `NOTICE`, `README.md`, `formalization.yaml`, or git commit metadata.
+
+**Detect.** Compare author name, handle, licence, and email policy across every metadata file and every commit
+(`git log --format='%an <%ae> | %cn <%ce>' | sort -u`) before tagging.
+
+**Prevent.** Run the metadata consistency check in `skills/release-checklist` before tagging, and patch any
+post-publication metadata findings on `main` with visible dated correction notes without rewriting published tags.
+
+## Rapid prior-work drift between release and packaging
+
+**What it looks like.** An independent repository, registry entry, or deposit appears within hours of a release
+(or is discoverable only via bound digits or a citing list), leaving the README claiming an outdated numerical
+record or stating that a problem "remains open" despite a public claim.
+
+**Detect.** Re-run `tools/prior_work.py`, optional manual GitHub code search, bound-digit search, and citing-list
+checks on both release day and packaging day.
+
+**Prevent.** Enforce release-day and packaging-day rechecks (`skills/prior-work-search`,
+`skills/palomar-packaging`), credit stronger external records prominently without judging correctness, separate
+conditional from unconditional theorems in lead sentences, and withdraw "remains open" when unchecked complete
+claims exist.
+
+## Stranded deliverables in disposable worktrees
+
+**What it looks like.** Valuable proofs, verification scripts, or attempt-log rows are left untracked in a
+disposable worker worktree and lost, or merged worktrees and multi-gigabyte `.lake/build` caches accumulate until
+disk space runs out.
+
+**Detect.** Check `git status` in worker worktrees before closing tasks, and inspect `git worktree list` and
+build-cache sizes periodically.
+
+**Prevent.** Require workers to commit deliverables on their private branch before finishing while leaving
+worktrees intact for collection (`prompts/README.md`), and have the coordinator remove idle worktrees and
+disposable build caches only after merge/archive and completed reviews (`skills/swarm-coordinator`).

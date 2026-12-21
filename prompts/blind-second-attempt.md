@@ -35,3 +35,10 @@ never include the author's verdict, summaries, prior reviews, or narrative chat 
 
 `reviews/<result>_<family>.md` in the format of `skills/blind-review`, ending with "What I did not check".
 Final verdict is one of: no objection, objections listed, statement false. "No objection" is not "correct".
+
+## Before finishing
+
+Commit your deliverables, scripts, notes, and attempt-log rows on your private branch and report the commit SHA
+(never put private material or local paths into public repositories). Leave the worktree and review packets intact
+for collection; the coordinator removes idle worktrees and disposable build files only after merge/archive and
+completed reviews.

@@ -26,7 +26,7 @@ repository; memory points at them.
 - Bookkeeping tick: `tools/tick.py --root .`.
 - Journal: research/journal.md (one line per decision).
 - Run folders: runs/ (tools/seat.py).
-- Release checklist: skills/release-checklist.
+- Release checklist & registry packaging: skills/release-checklist, skills/palomar-packaging.
 
 ## Site rules (re-check before use)
 - YYYY-MM-DD <site>: <rule as read on that date>, <link>.

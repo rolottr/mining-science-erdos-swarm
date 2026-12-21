@@ -46,6 +46,17 @@ description: 'Try to break a claimed proof (Lean or prose) as a reviewer from a 
 3. **Classify every finding:** gap (repairable), error (false step), counterexample (false statement), wording
    (true but described as more), or cosmetic.
 4. **Propose a repair** when you can, and check it as carefully as the original.
+5. **Verify cited external results:** if the proof invokes an external theorem, constant, or numeric bound from a
+   published paper, check the exact theorem number, hypotheses, constant, and range against the cited source
+   rather than taking the author's summary on trust.
+
+## Multi-round convergence and repair-review discipline
+
+- **Freeze every revision:** when objections are raised, apply repairs on a new frozen revision (never mutating a
+  reviewed revision in place) and re-run finite self-test checks plus cross-family blind review until independent
+  families converge on `no objection` on the **exact same frozen commit or digest**.
+- **Never transfer sign-off across diverging drafts:** a sign-off on one frozen packet covers that digest alone;
+  a separate parallel draft whose files differ requires its own independent checks and review.
 
 ## Output
 
